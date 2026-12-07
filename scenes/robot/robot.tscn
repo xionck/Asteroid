@@ -13,47 +13,49 @@
 [node name="Robot" type="Node3D" unique_id=794998679]
 script = ExtResource("1_script")
 
-[node name="Chassis" type="Node3D" parent="." unique_id=1805454240]
+[node name="Base" type="Node3D" parent="." unique_id=1460283517]
 
-[node name="Part" parent="Chassis" unique_id=1572607175 instance=ExtResource("2_chassis")]
+[node name="Chassis" type="Node3D" parent="Base" unique_id=1805454240]
+
+[node name="Part" parent="Base/Chassis" unique_id=1572607175 instance=ExtResource("2_chassis")]
 metadata/robot_part = true
 
-[node name="Roues" type="Node3D" parent="." unique_id=1880957492]
+[node name="Roues" type="Node3D" parent="Base" unique_id=1880957492]
 
-[node name="AvantGauche" type="Node3D" parent="Roues" unique_id=418640425]
+[node name="AvantGauche" type="Node3D" parent="Base/Roues" unique_id=418640425]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -1.072, 0.4575, -0.9415)
 
-[node name="Part" parent="Roues/AvantGauche" unique_id=1521968326 instance=ExtResource("3_roue")]
+[node name="Part" parent="Base/Roues/AvantGauche" unique_id=1521968326 instance=ExtResource("3_roue")]
 metadata/robot_part = true
 
-[node name="MilieuGauche" type="Node3D" parent="Roues" unique_id=1931494370]
+[node name="MilieuGauche" type="Node3D" parent="Base/Roues" unique_id=1931494370]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -1.072, 0.4575, -0.0214)
 
-[node name="Part" parent="Roues/MilieuGauche" unique_id=1599476649 instance=ExtResource("3_roue")]
+[node name="Part" parent="Base/Roues/MilieuGauche" unique_id=1599476649 instance=ExtResource("3_roue")]
 metadata/robot_part = true
 
-[node name="ArriereGauche" type="Node3D" parent="Roues" unique_id=30943384]
+[node name="ArriereGauche" type="Node3D" parent="Base/Roues" unique_id=30943384]
 transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -1.072, 0.4575, 0.8993)
 
-[node name="Part" parent="Roues/ArriereGauche" unique_id=1031689440 instance=ExtResource("3_roue")]
+[node name="Part" parent="Base/Roues/ArriereGauche" unique_id=1031689440 instance=ExtResource("3_roue")]
 metadata/robot_part = true
 
-[node name="AvantDroite" type="Node3D" parent="Roues" unique_id=237528024]
+[node name="AvantDroite" type="Node3D" parent="Base/Roues" unique_id=237528024]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.072, 0.4575, -0.9415)
 
-[node name="Part" parent="Roues/AvantDroite" unique_id=1144374493 instance=ExtResource("3_roue")]
+[node name="Part" parent="Base/Roues/AvantDroite" unique_id=1144374493 instance=ExtResource("3_roue")]
 metadata/robot_part = true
 
-[node name="MilieuDroite" type="Node3D" parent="Roues" unique_id=750072282]
+[node name="MilieuDroite" type="Node3D" parent="Base/Roues" unique_id=750072282]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.072, 0.4575, -0.0214)
 
-[node name="Part" parent="Roues/MilieuDroite" unique_id=1332858143 instance=ExtResource("3_roue")]
+[node name="Part" parent="Base/Roues/MilieuDroite" unique_id=1332858143 instance=ExtResource("3_roue")]
 metadata/robot_part = true
 
-[node name="ArriereDroite" type="Node3D" parent="Roues" unique_id=1388786809]
+[node name="ArriereDroite" type="Node3D" parent="Base/Roues" unique_id=1388786809]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.072, 0.4575, 0.8993)
 
-[node name="Part" parent="Roues/ArriereDroite" unique_id=1576985393 instance=ExtResource("3_roue")]
+[node name="Part" parent="Base/Roues/ArriereDroite" unique_id=1576985393 instance=ExtResource("3_roue")]
 metadata/robot_part = true
 
 [node name="Corps" type="Node3D" parent="." unique_id=929959015]
