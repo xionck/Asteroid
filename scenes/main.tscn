@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://crw1q4xrtvvpq"]
 
-[ext_resource type="Script" uid="uid://png2e3q5e12o" path="res://scripts/player.gd" id="1_player"]
 [ext_resource type="Script" uid="uid://bl37dsg28gurm" path="res://scripts/enemy.gd" id="2_enemy"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="1_player"]
 
 [sub_resource type="Environment" id="Env"]
 background_mode = 1
@@ -19,12 +19,6 @@ height = 40.0
 
 [sub_resource type="SphereShape3D" id="ShapePlanet"]
 radius = 20.0
-
-[sub_resource type="StandardMaterial3D" id="MatPlayer"]
-albedo_color = Color(0.2, 0.6, 1, 1)
-
-[sub_resource type="CapsuleMesh" id="MeshPlayer"]
-material = SubResource("MatPlayer")
 
 [sub_resource type="StandardMaterial3D" id="MatNose"]
 albedo_color = Color(1, 1, 0.3, 1)
@@ -57,23 +51,8 @@ mesh = SubResource("MeshPlanet")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Planet" unique_id=1559113030]
 shape = SubResource("ShapePlanet")
 
-[node name="Player" type="CharacterBody3D" parent="." unique_id=599169873]
+[node name="Player" parent="." unique_id=599169873 instance=ExtResource("1_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 21.5, 0)
-script = ExtResource("1_player")
-
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Player" unique_id=2121471464]
-mesh = SubResource("MeshPlayer")
-
-[node name="Nose" type="MeshInstance3D" parent="Player" unique_id=602624671]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, -0.6)
-mesh = SubResource("MeshNose")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Player" unique_id=1418667425]
-shape = SubResource("ShapeCapsule")
-
-[node name="Camera3D" type="Camera3D" parent="Player" unique_id=1251555394]
-transform = Transform3D(1, 0, 0, 0, 0.9063, 0.4226, 0, -0.4226, 0.9063, 0, 5, 9)
-current = true
 
 [node name="Enemy" type="CharacterBody3D" parent="." unique_id=1109352852]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 21.5, 0, 0)
