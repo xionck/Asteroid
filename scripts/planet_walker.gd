@@ -16,6 +16,18 @@ extends CharacterBody3D
 @export var turn_speed := 2.5        ## vitesse de rotation (radians/s), utilisée par les ennemis
 @export var gravity_strength := 20.0 ## force de la gravité (m/s²)
 
+@export_group("Inertie")
+## Accélération avant/arrière (m/s²). Plus c'est petit, plus le démarrage est lent.
+@export var acceleration := 20.0
+## Freinage avant/arrière (m/s²) : quand on lâche la touche ou qu'on change de sens.
+@export var deceleration := 25.0
+## Accélération du pas de côté (m/s²).
+@export var strafe_acceleration := 18.0
+## Freinage du pas de côté (m/s²).
+@export var strafe_deceleration := 22.0
+## Contrôle en l'air (0 = aucun, 1 = comme au sol). Multiplie les valeurs ci-dessus.
+@export_range(0.0, 1.0) var air_control := 0.4
+
 
 func _ready() -> void:
 	if planet == null:
@@ -85,10 +97,28 @@ func _physics_process(delta: float) -> void:
 			vertical_speed = jump
 	vertical_speed -= gravity_strength * delta
 
+	# 6) Inertie : la vitesse horizontale ne saute pas à la valeur voulue, elle
+	#    s'en rapproche à chaque frame (accélération / freinage). Elle est gardée
+	#    dans le monde : si on tourne, l'élan continue dans l'ancienne direction
+	#    puis se réaligne petit à petit.
 	var input := _get_move_input()
 	var right := forward.cross(up)  # la direction "à droite" du perso
 	var boost := _get_speed_multiplier()
-	velocity = forward * input.y * move_speed * boost \
-		+ right * input.x * strafe_speed * boost \
-		+ up * vertical_speed
+	var horizontal := velocity - up * velocity.dot(up)  # élan actuel, à plat sur le sol
+	var cur_fwd := horizontal.dot(forward)
+	var cur_side := horizontal.dot(right)
+	var control := 1.0 if is_on_floor() else air_control
+	var new_fwd := _approach(cur_fwd, input.y * move_speed * boost,
+		acceleration * control, deceleration * control, delta)
+	var new_side := _approach(cur_side, input.x * strafe_speed * boost,
+		strafe_acceleration * control, strafe_deceleration * control, delta)
+	velocity = forward * new_fwd + right * new_side + up * vertical_speed
 	move_and_slide()
+
+
+## Rapproche `current` de `target` : avec `accel` si on prend de la vitesse dans
+## le même sens, sinon avec `decel` (on lâche la touche, on ralentit ou on
+## repart dans l'autre sens).
+func _approach(current: float, target: float, accel: float, decel: float, delta: float) -> float:
+	var speeding_up := absf(target) > absf(current) and current * target >= 0.0
+	return move_toward(current, target, (accel if speeding_up else decel) * delta)
