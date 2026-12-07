@@ -1,0 +1,21 @@
+[gd_scene format=3 uid="uid://cxxlpqmu4chuj"]
+
+[ext_resource type="Script" uid="uid://png2e3q5e12o" path="res://scripts/player.gd" id="1_player"]
+[ext_resource type="PackedScene" uid="uid://cfkwblyuufc6" path="res://scenes/robot/robot.tscn" id="2_robot"]
+
+[sub_resource type="CapsuleShape3D" id="ShapePlayer"]
+radius = 0.7
+height = 1.5
+
+[node name="Player" type="CharacterBody3D" unique_id=650550798]
+script = ExtResource("1_player")
+
+[node name="Robot" parent="." unique_id=264547755 instance=ExtResource("2_robot")]
+transform = Transform3D(0.75, 0, 0, 0, 0.75, 0, 0, 0, 0.75, 0, -0.75, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=1726131063]
+shape = SubResource("ShapePlayer")
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=1913085766]
+transform = Transform3D(1, 0, 0, 0, 0.992872, 0.119185254, 0, -0.119185254, 0.992872, 0, 1.8646512, 4.373967)
+current = true

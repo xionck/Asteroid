@@ -69,16 +69,17 @@ func _physics_process(delta: float) -> void:
 
 	if Input.is_action_pressed("shoot_main") and _main_cooldown <= 0.0:
 		_main_cooldown = main_fire_delay
-		_shoot(0.0)
+		_shoot(0.0, "ArmeGauche")  # tir principal = arme du bras gauche
 
 	if Input.is_action_pressed("shoot_secondary") and _secondary_cooldown <= 0.0:
 		_secondary_cooldown = secondary_fire_delay
 		for i in [-1, 0, 1]:
-			_shoot(deg_to_rad(spread_angle_deg) * i)
+			_shoot(deg_to_rad(spread_angle_deg) * i, "ArmeDroite")  # secondaire = bras droit
 
 
-## Tire une balle devant le joueur, tournée de `angle` (radians) vers la gauche.
-func _shoot(angle: float) -> void:
+## Tire une balle depuis l'arme `weapon_slot` du robot ("ArmeGauche" ou
+## "ArmeDroite"), tournée de `angle` (radians) vers la gauche.
+func _shoot(angle: float, weapon_slot: String) -> void:
 	var up := get_up()
 	var forward := (-global_basis.z).rotated(up, angle)
 
@@ -97,4 +98,9 @@ func _shoot(angle: float) -> void:
 	bullet.scale = Vector3.ONE * diameter  # la scène bullet.tscn fait 1 m de diamètre
 	# On ajoute la balle à la scène (pas au joueur, sinon elle suivrait ses mouvements).
 	get_parent().add_child(bullet)
-	bullet.global_position = global_position + forward * 0.8
+	# La balle part du bout du canon de l'arme choisie.
+	var robot := get_node_or_null("Robot") as RobotBody
+	if robot:
+		bullet.global_position = robot.get_muzzle(weapon_slot).global_position
+	else:
+		bullet.global_position = global_position + forward * 0.8
