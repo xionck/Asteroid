@@ -22,13 +22,18 @@ from mathutils.bvhtree import BVHTree
 # ---------------------------------------------------------------- PARAMETRES
 SEED = 11
 ROCKS_NEAR = 30          # rochers autour du point d'apparition du joueur
-ROCKS_FAR = 50           # rochers repartis sur toute la lune
+ROCKS_FAR = 44           # rochers repartis sur toute la lune
+MOUNTAINS_NEAR = 2       # montagnes (non escaladables) visibles depuis le point d'apparition
+MOUNTAINS_FAR = 6        # montagnes ailleurs sur la lune
+MOUNTAIN_NEAR_RANGE = (45.0, 110.0)  # distance (m) des montagnes "proches" au joueur
+MOUNTAIN_MAX_SLOPE = 15.0  # pente max (deg) du terrain sous une montagne
 NEAR_RANGE = (8.0, 120.0)  # distance (m, sur la surface) des rochers "proches" au joueur
 CRATER_MARGIN = 1.35     # aucun decor a moins de rayon x ca du centre d'un cratere
 ROCK_MAX_SLOPE = 25.0    # pente max (deg) sous un rocher
 STRUCT_MAX_SLOPE = 10.0  # pente max (deg) sous une structure
-OUTPOST_DIST = 38.0      # distance (m) de l'avant-poste au point d'apparition, vers l'avant
-PAD_DIST = 70.0          # distance (m) de la plateforme d'atterrissage
+OUTPOST_DIST = 55.0      # distance (m) de l'avant-poste au point d'apparition, vers l'avant
+PAD_DIST = 95.0          # distance (m) de la plateforme d'atterrissage
+STRUCT_SCALE = 2.0       # taille des structures (1 = taille de base) ; l'avant-poste s'ecarte d'autant
 # ----------------------------------------------------------------------------
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -69,11 +74,12 @@ M_PANEL = material("PH_Panneau", (0.08, 0.12, 0.30), 0.25, 0.3)
 
 # ============================================================ PRIMITIVES
 def to_object(bm, name, mat, parent, coll):
-    me = bpy.data.meshes.new(name)
+    me = bpy.data.meshes.new("%s_%s" % (parent.name, name))
     bm.to_mesh(me)
     bm.free()
     me.materials.append(mat)
-    o = bpy.data.objects.new(name + "-convcol", me)  # suffixe : collision convexe dans Godot
+    # nom unique (prop_piece), sinon Blender ajoute ".001" et Godot ne voit plus le suffixe
+    o = bpy.data.objects.new("%s_%s-convcol" % (parent.name, name), me)  # suffixe : collision convexe
     coll.objects.link(o)
     o.parent = parent
     return o
@@ -139,7 +145,14 @@ def prop(name, kind, radius):
         root.empty_display_type = "PLAIN_AXES"
         coll.objects.link(root)
         build(root, coll)
-        PROPS[name] = {"kind": kind, "radius": radius, "coll": coll, "root": root}
+        if kind == "structure" and STRUCT_SCALE != 1.0:  # agrandit la geometrie (origine = sol)
+            for o in coll.objects:
+                if o.type == "MESH":
+                    o.data.transform(Matrix.Scale(STRUCT_SCALE, 4))
+            PROPS_R = radius * STRUCT_SCALE
+        else:
+            PROPS_R = radius
+        PROPS[name] = {"kind": kind, "radius": PROPS_R, "coll": coll, "root": root}
         return build
     return deco
 
@@ -176,6 +189,71 @@ def _(p, c):
     rock("rocher_b", 0.6, (1.0, 0.8, 0.7), (1.2, 0.5, 0), M_ROCK, p, c, 7)
     rock("rocher_c", 0.45, (1.0, 0.9, 0.6), (-0.9, 0.9, 0), M_ROCK_DARK, p, c, 8)
     rock("rocher_d", 0.35, (1.0, 1.0, 0.7), (0.3, -1.1, 0), M_ROCK, p, c, 9)
+
+# --- Montagnes : grands pics rocheux aux flancs raides (> 45 deg, la pente max sur
+#     laquelle le joueur tient) : on ne peut pas les escalader, il faut les contourner.
+def mountain(name, rb, hgt, mat, parent, coll, seed, rt=0.18, seg=28, rings=10):
+    bm = bmesh.new()
+    off = Vector((seed * 4.7, seed * 2.9, seed * 6.1))
+    sink = rb * 0.15  # la base descend sous le sol (courbure de la planete, relief)
+    loops = []
+    for i in range(rings + 1):
+        t = i / rings
+        z = t * hgt - sink * (1.0 - t)
+        r0 = rb * (1.0 - t) + rb * rt * t
+        ring = []
+        for k in range(seg):
+            a = k / seg * 2.0 * math.pi
+            dv = Vector((math.cos(a), math.sin(a), 0.0))
+            # aretes (bruit selon l'angle) + bosses (bruit selon angle et hauteur)
+            n = noise.noise(dv * 1.6 + off) * 0.16 + noise.noise(dv * 3.5 + Vector((0, 0, t * 3.0)) + off) * 0.07
+            ring.append(bm.verts.new((dv.x * r0 * (1.0 + n), dv.y * r0 * (1.0 + n), z)))
+        loops.append(ring)
+    for i in range(rings):
+        for k in range(seg):
+            a, b = loops[i][k], loops[i][(k + 1) % seg]
+            c, d = loops[i + 1][(k + 1) % seg], loops[i + 1][k]
+            bm.faces.new((a, b, c, d))
+    top = bm.verts.new((0.0, 0.0, hgt + rb * rt * 0.4))
+    for k in range(seg):
+        bm.faces.new((loops[-1][k], loops[-1][(k + 1) % seg], top))
+    bm.faces.new(list(reversed(loops[0])))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return to_object(bm, name, mat, parent, coll)
+
+
+def hull_min_slope(obj):
+    """Pente (deg) du flanc le moins raide de l'enveloppe convexe (= la collision
+    dans Godot), sans compter le sommet."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.convex_hull(bm, input=bm.verts[:], use_existing_faces=False)
+    bm.faces.ensure_lookup_table()
+    zmax = max(v.co.z for v in bm.verts)
+    s = [math.degrees(math.acos(min(1.0, abs(f.normal.z)))) for f in bm.faces
+         if f.calc_center_median().z < zmax * 0.8 and f.normal.z > 0]
+    bm.free()
+    return min(s)
+
+
+@prop("montagne_petite", "montagne", 8.0 * 1.16)
+def _(p, c):
+    mountain("montagne", 8.0, 15.0, M_ROCK_DARK, p, c, 21)
+
+
+@prop("montagne_moyenne", "montagne", 11.0 * 1.16)
+def _(p, c):
+    mountain("montagne", 11.0, 20.0, M_ROCK_DARK, p, c, 22)
+
+
+@prop("montagne_grande", "montagne", 14.0 * 1.16)
+def _(p, c):
+    mountain("montagne", 14.0, 26.0, M_ROCK, p, c, 23)
+
+
+for _n in ("montagne_petite", "montagne_moyenne", "montagne_grande"):
+    _o = [o for o in PROPS[_n]["coll"].objects if o.type == "MESH"][0]
+    print("%s : flanc le moins raide = %.0f deg (le joueur glisse au-dela de 45)" % (_n, hull_min_slope(_o)))
 
 
 # --- Structures : base lunaire
@@ -229,17 +307,18 @@ def _(p, c):
 
 
 # Bibliotheque : placeholders alignes dans la scene "Bibliotheque",
-# deux rangees : decor devant, structures derriere
+# trois rangees : montagnes devant, rochers au milieu, structures derriere
 for name, d in PROPS.items():
     inst = bpy.data.objects.new("bib_" + name, None)
     inst.instance_type = "COLLECTION"
     inst.instance_collection = d["coll"]
     lib_scene.collection.objects.link(inst)
-xs = {"decor": 0.0, "structure": 0.0}
+xs = {"decor": 0.0, "structure": 0.0, "montagne": 0.0}
+ROW_Y = {"decor": 0, "structure": 14, "montagne": -40}
 for name, d in PROPS.items():
     o = bpy.data.objects["bib_" + name]
     k = d["kind"]
-    o.location = (xs[k] + d["radius"], 0 if k == "decor" else 14, 0)
+    o.location = (xs[k] + d["radius"], ROW_Y[k], 0)
     xs[k] += 2 * d["radius"] + 3
 
 
@@ -390,7 +469,7 @@ def try_outpost(center):
     e, nth = tangent_frame(up)
     snapshot = len(placed)
     for name, de, dn, yaw in OUTPOST:
-        if not place(name, offset_dir(center, e, nth, de, dn), math.radians(yaw), False, STRUCT_MAX_SLOPE, 0.15,
+        if not place(name, offset_dir(center, e, nth, de * STRUCT_SCALE, dn * STRUCT_SCALE), math.radians(yaw), False, STRUCT_MAX_SLOPE, 0.15,
                      ignore=range(snapshot, len(placed))):
             del placed[snapshot:]
             return False
@@ -408,9 +487,9 @@ def search_near(target, radius_m, fn, tries=4000):
 
 
 ahead = Vector((0, math.cos(OUTPOST_DIST / R), -math.sin(OUTPOST_DIST / R)))
-print("avant-poste :", search_near(ahead, 40.0, try_outpost))
+print("avant-poste :", search_near(ahead, 130.0, try_outpost, 12000))
 side = Vector((-math.sin(PAD_DIST / R), math.cos(PAD_DIST / R), 0))
-print("plateforme :", search_near(side, 40.0,
+print("plateforme :", search_near(side, 100.0,
       lambda d: place("plateforme", d, rnd.uniform(0, 6.28), False, STRUCT_MAX_SLOPE, 0.1)))
 
 # --- Rochers
@@ -439,6 +518,29 @@ def random_dir():
     return v.normalized()
 
 
+# --- Montagnes (avant les rochers : elles prennent beaucoup de place)
+MOUNTAIN_MIX = ["montagne_petite", "montagne_moyenne", "montagne_grande"]
+
+
+def place_mountain(d):
+    name = rnd.choice(MOUNTAIN_MIX)
+    return place(name, d, rnd.uniform(0, 2 * math.pi), False, MOUNTAIN_MAX_SLOPE)
+
+
+m_near = m_far = 0
+for _ in range(20000):
+    if m_near == MOUNTAINS_NEAR:
+        break
+    d = random_dir()
+    if MOUNTAIN_NEAR_RANGE[0] < arc(d, SPAWN_DIR) < MOUNTAIN_NEAR_RANGE[1] and place_mountain(d):
+        m_near += 1
+for _ in range(20000):
+    if m_far == MOUNTAINS_FAR:
+        break
+    if place_mountain(random_dir()):
+        m_far += 1
+print("montagnes : %d proches, %d ailleurs" % (m_near, m_far))
+
 n_near = n_far = 0
 for _ in range(20000):
     if n_near == ROCKS_NEAR:
@@ -458,6 +560,9 @@ print("distance mini decor / centre de cratere : %.2f x rayon du cratere" % wors
 # --- Scene "Lune" de props.blend : un Empty "instance de collection" par exemplaire
 dec_coll = bpy.data.collections.new("Decor")
 st_coll = bpy.data.collections.new("Structures")
+mt_coll = bpy.data.collections.new("Montagnes")
+moon_scene.collection.children.link(mt_coll)
+KIND_COLL = {"decor": dec_coll, "structure": st_coll, "montagne": mt_coll}
 moon_scene.collection.children.link(dec_coll)
 moon_scene.collection.children.link(st_coll)
 counts = {}
@@ -474,7 +579,7 @@ for name, d, pos, basis, _ in placed:
     mb = (C @ basis @ C.inverted()).to_4x4()
     mb.translation = g2b(pos)
     o.matrix_world = mb
-    (dec_coll if PROPS[name]["kind"] == "decor" else st_coll).objects.link(o)
+    KIND_COLL[PROPS[name]["kind"]].objects.link(o)
 
 # Soleil + vue pour regarder dans Blender
 sun_data = bpy.data.lights.new("Soleil", "SUN")
@@ -492,9 +597,10 @@ for n_, i in ext.items():
 lines += ["",
           '[node name="Decor" type="Node3D"]', "",
           '[node name="Rochers" type="Node3D" parent="."]', "",
-          '[node name="Structures" type="Node3D" parent="."]', ""]
+          '[node name="Structures" type="Node3D" parent="."]', "",
+          '[node name="Montagnes" type="Node3D" parent="."]', ""]
 for node, (name, d, pos, b, _) in zip(names, placed):
-    parent = "Rochers" if PROPS[name]["kind"] == "decor" else "Structures"
+    parent = {"decor": "Rochers", "structure": "Structures", "montagne": "Montagnes"}[PROPS[name]["kind"]]
     rows = [b[r][c] for r in range(3) for c in range(3)]
     vals = ", ".join("%.6g" % v for v in rows + list(pos))
     lines.append('[node name="%s" parent="%s" instance=ExtResource("%d_%s")]' % (node, parent, ext[name], name))
