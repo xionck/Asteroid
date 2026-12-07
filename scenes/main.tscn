@@ -2,6 +2,7 @@
 
 [ext_resource type="PackedScene" uid="uid://cxxlpqmu4chuj" path="res://scenes/player.tscn" id="1_player"]
 [ext_resource type="Script" uid="uid://bl37dsg28gurm" path="res://scripts/enemy.gd" id="2_enemy"]
+[ext_resource type="Material" path="res://assets/planet/lune.tres" id="3_lune"]
 
 [sub_resource type="Environment" id="Env"]
 background_mode = 1
@@ -9,13 +10,12 @@ background_color = Color(0.02, 0.02, 0.06, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.35, 0.35, 0.45, 1)
 
-[sub_resource type="StandardMaterial3D" id="MatPlanet"]
-albedo_color = Color(0.45, 0.35, 0.25, 1)
-
 [sub_resource type="SphereMesh" id="MeshPlanet"]
-material = SubResource("MatPlanet")
+material = ExtResource("3_lune")
 radius = 20.0
 height = 40.0
+radial_segments = 256
+rings = 128
 
 [sub_resource type="SphereShape3D" id="ShapePlanet"]
 radius = 20.0
