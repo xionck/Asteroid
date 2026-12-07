@@ -242,6 +242,13 @@ for count, r_min, r_max, depth in GEO_CRATERS:
 gap = min((math.acos(min(1.0, float(a[0] @ b[0]))) * 80.0 / (a[1] + b[1])
            for i, a in enumerate(craters) for b in craters[i + 1:]), default=0.0)
 print("ecart mini entre crateres jouables : %.2f x (somme des rayons)" % gap)
+# Liste des crateres jouables pour les autres scripts (ex. placement du decor) :
+# direction (repere Godot, depuis le centre de la planete), rayon en m (planete de 80 m).
+import json
+with open(os.path.join(HERE, "..", "lune_craters.json"), "w") as f:
+    json.dump({"planet_radius": 80.0,
+               "craters": [{"dir": [round(float(v), 6) for v in c], "radius": round(r_m, 3),
+                            "depth_ratio": d} for c, r_m, d in craters]}, f, indent=1)
 dir_w = vmath("SUBTRACT", P_warp, (SEED * 3.17, SEED * 1.91, SEED * 2.53))
 for c, r_m, depth in craters:
     r_c = r_m / 80.0  # rayon en "rayons de planete" (corde ~ arc)

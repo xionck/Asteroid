@@ -3,6 +3,7 @@
 [ext_resource type="PackedScene" uid="uid://cxxlpqmu4chuj" path="res://scenes/player.tscn" id="1_player"]
 [ext_resource type="Script" uid="uid://bl37dsg28gurm" path="res://scripts/enemy.gd" id="2_enemy"]
 [ext_resource type="PackedScene" uid="uid://c8kafykrbdb5d" path="res://assets/planet/lune.glb" id="3_lune"]
+[ext_resource type="PackedScene" path="res://scenes/decor.tscn" id="4_decor"]
 
 [sub_resource type="Environment" id="Env"]
 background_mode = 1
@@ -37,6 +38,8 @@ transform = Transform3D(1, 0, 0, 0, 0.643, 0.766, 0, -0.766, 0.643, 0, 0, 0)
 transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 0, 0, 0)
 
 [node name="Lune" parent="Planet" unique_id=556727405 instance=ExtResource("3_lune")]
+
+[node name="Decor" parent="." instance=ExtResource("4_decor")]
 
 [node name="Player" parent="." unique_id=599169873 instance=ExtResource("1_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 80.91049, 0)
