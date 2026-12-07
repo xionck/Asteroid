@@ -7,8 +7,9 @@
 radius = 0.7
 height = 1.5
 
-[node name="Player" type="CharacterBody3D" unique_id=650550798]
+[node name="Player" type="CharacterBody3D" unique_id=650550798 node_paths=PackedStringArray("slope_visual")]
 script = ExtResource("1_player")
+slope_visual = NodePath("Robot")
 
 [node name="Robot" parent="." unique_id=264547755 instance=ExtResource("2_robot")]
 transform = Transform3D(0.75, 0, 0, 0, 0.75, 0, 0, 0, 0.75, 0, -0.75, 0)

@@ -2,23 +2,13 @@
 
 [ext_resource type="PackedScene" uid="uid://cxxlpqmu4chuj" path="res://scenes/player.tscn" id="1_player"]
 [ext_resource type="Script" uid="uid://bl37dsg28gurm" path="res://scripts/enemy.gd" id="2_enemy"]
-[ext_resource type="Material" path="res://assets/planet/lune.tres" id="3_lune"]
+[ext_resource type="PackedScene" uid="uid://c8kafykrbdb5d" path="res://assets/planet/lune.glb" id="3_lune"]
 
 [sub_resource type="Environment" id="Env"]
 background_mode = 1
 background_color = Color(0.02, 0.02, 0.06, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.35, 0.35, 0.45, 1)
-
-[sub_resource type="SphereMesh" id="MeshPlanet"]
-material = ExtResource("3_lune")
-radius = 20.0
-height = 40.0
-radial_segments = 256
-rings = 128
-
-[sub_resource type="SphereShape3D" id="ShapePlanet"]
-radius = 20.0
 
 [sub_resource type="StandardMaterial3D" id="MatEnemy"]
 albedo_color = Color(1, 0.2, 0.2, 1)
@@ -43,14 +33,10 @@ environment = SubResource("Env")
 [node name="Sun" type="DirectionalLight3D" parent="." unique_id=1314609193]
 transform = Transform3D(1, 0, 0, 0, 0.643, 0.766, 0, -0.766, 0.643, 0, 0, 0)
 
-[node name="Planet" type="StaticBody3D" parent="." unique_id=1602234401 groups=["planets"]]
+[node name="Planet" type="Node3D" parent="." unique_id=1602234401 groups=["planets"]]
 transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 0, 0, 0)
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Planet" unique_id=556727405]
-mesh = SubResource("MeshPlanet")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Planet" unique_id=1559113030]
-shape = SubResource("ShapePlanet")
+[node name="Lune" parent="Planet" unique_id=556727405 instance=ExtResource("3_lune")]
 
 [node name="Player" parent="." unique_id=599169873 instance=ExtResource("1_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 80.91049, 0)

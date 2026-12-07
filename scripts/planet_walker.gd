@@ -28,12 +28,37 @@ extends CharacterBody3D
 ## Contrôle en l'air (0 = aucun, 1 = comme au sol). Multiplie les valeurs ci-dessus.
 @export_range(0.0, 1.0) var air_control := 0.4
 
+@export_group("Apparition")
+## Au démarrage, on pose le perso sur le sol de la planète (le sol a du relief :
+## il n'est pas à la même distance du centre partout).
+@export var snap_to_ground := true
+## Hauteur de l'origine du perso au-dessus du sol, après le placement (m).
+@export var spawn_height := 1.0
+
+@export_group("Pente")
+## Le nœud visuel (ex. le robot) qui s'incline pour épouser le sol. Vide = rien
+## ne penche. Seul le visuel penche : la collision et la caméra restent droites.
+@export var slope_visual: Node3D
+## Demi-largeur et demi-longueur de l'empreinte au sol (m) : on sonde le sol à
+## ces 4 points (gauche, droite, avant, arrière) pour trouver sa pente.
+@export var slope_footprint := Vector2(0.8, 0.7)
+## Rapidité avec laquelle le visuel suit la pente (plus grand = plus réactif).
+@export var slope_smoothing := 10.0
+## Inclinaison maximale du visuel (degrés).
+@export_range(0.0, 90.0) var slope_max_tilt_deg := 40.0
+
+var _snapped := false
+var _ground_normal := Vector3.ZERO  # normale du sol lissée, dans le monde
+var _visual_rest := Transform3D.IDENTITY  # transformation de départ du visuel
+
 
 func _ready() -> void:
 	if planet == null:
 		planet = get_tree().get_first_node_in_group("planets")
 	# Aide à rester "collé" au sol quand la surface est courbe.
 	floor_snap_length = 0.5
+	if slope_visual:
+		_visual_rest = slope_visual.transform
 
 
 ## À redéfinir dans les scripts enfants.
@@ -66,6 +91,10 @@ func get_up() -> Vector3:
 func _physics_process(delta: float) -> void:
 	if planet == null:
 		return
+	if not _snapped:
+		_snapped = true
+		if snap_to_ground:
+			_snap_to_ground()
 
 	# 1) "Le haut" = la direction qui part du centre de la planète vers nous.
 	var up := get_up()
@@ -114,6 +143,74 @@ func _physics_process(delta: float) -> void:
 		strafe_acceleration * control, strafe_deceleration * control, delta)
 	velocity = forward * new_fwd + right * new_side + up * vertical_speed
 	move_and_slide()
+
+	# 7) Le visuel penche pour épouser le sol.
+	_update_slope_tilt(delta)
+
+
+## Incline `slope_visual` selon la pente du sol sous le perso. On lance 4 rayons
+## vers le bas (gauche, droite, avant, arrière) : les 2 diagonales entre les
+## points touchés définissent le plan du sol, comme un rover posé sur ses roues.
+## En l'air (ou si un rayon ne touche rien), on revient doucement à la verticale.
+func _update_slope_tilt(delta: float) -> void:
+	if slope_visual == null:
+		return
+	var up := get_up()
+	var target := up
+	var n := _probe_ground_normal(up)
+	if n != Vector3.ZERO:
+		target = n
+		var max_tilt := deg_to_rad(slope_max_tilt_deg)
+		var tilt := up.angle_to(target)
+		if tilt > max_tilt:
+			target = up.slerp(target, max_tilt / tilt).normalized()
+	if _ground_normal == Vector3.ZERO:
+		_ground_normal = target
+	var t := 1.0 - exp(-slope_smoothing * delta)
+	_ground_normal = _ground_normal.slerp(target, t).normalized()
+
+	# Rotation qui amène le "haut" du corps sur la normale du sol (en local).
+	var local_n := (global_basis.inverse() * _ground_normal).normalized()
+	var tilt_rot := Basis(Quaternion(Vector3.UP, local_n))
+	slope_visual.transform = Transform3D(tilt_rot * _visual_rest.basis, tilt_rot * _visual_rest.origin)
+
+
+## Normale du sol sous le perso (Vector3.ZERO si un des rayons ne touche rien).
+func _probe_ground_normal(up: Vector3) -> Vector3:
+	var fwd := -global_basis.z
+	var right := fwd.cross(up)
+	var space := get_world_3d().direct_space_state
+	var points: Array[Vector3] = []
+	for offset in [right * slope_footprint.x, -right * slope_footprint.x,
+			fwd * slope_footprint.y, -fwd * slope_footprint.y]:
+		var base: Vector3 = global_position + offset
+		var query := PhysicsRayQueryParameters3D.create(base + up * 1.0, base - up * 2.5,
+			collision_mask, [get_rid()])
+		var hit := space.intersect_ray(query)
+		if hit.is_empty():
+			return Vector3.ZERO
+		points.append(hit.position)
+	# (droite - gauche) × (avant - arrière) = le "haut" du plan.
+	var n := (points[0] - points[1]).cross(points[2] - points[3])
+	if n.length_squared() < 0.000001:
+		return Vector3.ZERO
+	n = n.normalized()
+	return n if n.dot(up) > 0.0 else -n
+
+
+## Lance un rayon depuis l'espace vers le centre de la planète et pose le perso
+## à `spawn_height` au-dessus du premier sol touché. Fait au premier frame
+## physique (dans _ready, les collisions ne sont pas encore prêtes).
+func _snap_to_ground() -> void:
+	var up := get_up()
+	var center := planet.global_position
+	var from := center + up * (global_position.distance_to(center) + 50.0)
+	var query := PhysicsRayQueryParameters3D.create(from, center, collision_mask, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return
+	global_position = hit.position + up * spawn_height
+	velocity = Vector3.ZERO
 
 
 ## Rapproche `current` de `target` : avec `accel` si on prend de la vitesse dans
