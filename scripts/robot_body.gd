@@ -53,6 +53,7 @@ var _base_forward := Vector3.ZERO  # direction de la base, dans le monde
 var _base_turn_rate := 0.0  # vitesse de rotation de la base ce frame (rad/s, + = gauche)
 var _wheel_rest := {}  # socket de roue -> sa transformation de départ (sans braquage)
 var _wheel_steer := {}  # socket de roue -> angle de braquage actuel
+var _arm_rest := {}  # socket de bras -> sa transformation de départ (sans visée)
 
 
 func _ready() -> void:
@@ -61,6 +62,16 @@ func _ready() -> void:
 	for socket in $Base/Roues.get_children():
 		_wheel_rest[socket] = socket.transform
 		_wheel_steer[socket] = 0.0
+	for arm in [$Corps/BrasGauche, $Corps/BrasDroit]:
+		_arm_rest[arm] = arm.transform
+
+
+## Lève (angle > 0) ou baisse les bras, et donc les armes, de `pitch` radians
+## par rapport à l'horizontale : montre au joueur la hauteur de son tir.
+func set_aim_pitch(pitch: float) -> void:
+	for arm in _arm_rest:
+		var rest: Transform3D = _arm_rest[arm]
+		arm.transform = Transform3D(Basis(Vector3.RIGHT, pitch) * rest.basis, rest.origin)
 
 
 ## Remplace la pièce d'une rubrique. `slot` = une clé de SLOTS, ou "Roues"

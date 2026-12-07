@@ -27,6 +27,10 @@ extends CharacterBody3D
 @export var strafe_deceleration := 22.0
 ## Contrôle en l'air (0 = aucun, 1 = comme au sol). Multiplie les valeurs ci-dessus.
 @export_range(0.0, 1.0) var air_control := 0.4
+## Élan vers le haut gardé en montant une pente (0 = reste collé au sol,
+## 1 = trajectoire physique). Quand le sol redescend d'un coup (rebord de
+## cratère, bosse) et qu'on va vite, cet élan fait décoller.
+@export_range(0.0, 1.5) var slope_launch := 1.0
 
 @export_group("Apparition")
 ## Au démarrage, on pose le perso sur le sol de la planète (le sol a du relief :
@@ -50,6 +54,7 @@ extends CharacterBody3D
 var _snapped := false
 var _ground_normal := Vector3.ZERO  # normale du sol lissée, dans le monde
 var _visual_rest := Transform3D.IDENTITY  # transformation de départ du visuel
+var _ground_rise_speed := 0.0  # vitesse à laquelle le sol nous a fait monter (m/s)
 
 
 func _ready() -> void:
@@ -120,7 +125,9 @@ func _physics_process(delta: float) -> void:
 	# 5) Vitesse = partie "verticale" (gravité, saut) + partie "horizontale" (marche).
 	var vertical_speed := velocity.dot(up)
 	if is_on_floor():
-		vertical_speed = max(vertical_speed, 0.0)
+		# Godot fait glisser le perso le long des pentes sans lui donner de vitesse
+		# vers le haut : on la lui rend, pour qu'il garde son élan au sommet.
+		vertical_speed = max(vertical_speed, _ground_rise_speed * slope_launch, 0.0)
 		var jump := _get_jump_speed()
 		if jump > 0.0:
 			vertical_speed = jump
@@ -142,7 +149,12 @@ func _physics_process(delta: float) -> void:
 	var new_side := _approach(cur_side, input.x * strafe_speed * boost,
 		strafe_acceleration * control, strafe_deceleration * control, delta)
 	velocity = forward * new_fwd + right * new_side + up * vertical_speed
+	var radius_before := global_position.distance_to(planet.global_position)
 	move_and_slide()
+	# Montée réelle due au sol ce frame (0 en l'air : là, c'est la gravité qui décide).
+	_ground_rise_speed = 0.0
+	if is_on_floor() and delta > 0.0:
+		_ground_rise_speed = (global_position.distance_to(planet.global_position) - radius_before) / delta
 
 	# 7) Le visuel penche pour épouser le sol.
 	_update_slope_tilt(delta)
