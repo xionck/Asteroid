@@ -100,7 +100,7 @@ Chaque item est petit et isolé ; à ajouter progressivement :
 
 | Pouvoir | Effet | Pistes de réglage |
 |---|---|---|
-| **Sprint** (**Décidé** : élan court) | Vitesse de marche × 5 (46 m/s, essai) atteinte immédiatement, pendant 0,3 s par appui ; garder la touche n'allonge pas le sprint, il faut réappuyer | Jauge d'énergie ou temps de recharge entre deux sprints ? |
+| **Sprint** (**Décidé** : élan court) | Vitesse de marche × 5 (46 m/s, essai) atteinte immédiatement, pendant 0,3 s par appui ; seul l'appui compte (relâcher ou garder la touche ne change rien), il faut réappuyer pour relancer | Jauge d'énergie ou temps de recharge entre deux sprints ? |
 | **Bouclier** | Bloque les dégâts (frontal ou bulle) pendant quelques secondes | Durée 2–3 s, recharge 8–10 s ; repousse les ennemis au contact ? |
 | **Trace brûlante** | Le robot laisse au sol une traînée de feu qui inflige des dégâts sur la durée | Active pendant le sprint ? Durée de vie de la traînée 2–3 s |
 

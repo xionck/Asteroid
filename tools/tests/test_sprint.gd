@@ -48,7 +48,21 @@ func _ready() -> void:
 	_check(p._get_speed_multiplier() > 1.0, "réappuyer relance un sprint")
 	Input.action_release("sprint")
 	await _frames(3)
-	_check(p._get_speed_multiplier() == 1.0, "relâcher coupe le sprint")
+	_check(p._get_speed_multiplier() > 1.0, "relâcher ne coupe pas le sprint")
+
+	# Un appui bref (une frame) donne quand même un sprint complet.
+	for i in int(hz):
+		await get_tree().physics_frame
+	Input.action_press("sprint")
+	await get_tree().physics_frame
+	Input.action_release("sprint")
+	var tap_frames := 0
+	for i in int(hz):
+		await get_tree().physics_frame
+		if p._get_speed_multiplier() > 1.0:
+			tap_frames += 1
+	_check(absf(tap_frames / hz - p.sprint_duration) < 2.0 / hz,
+		"appui bref : le sprint dure %.2f s (attendu %.2f s)" % [tap_frames / hz, p.sprint_duration])
 	Input.action_release("forward")
 
 	print("TEST SPRINT : ", "OK" if _fails == 0 else "%d échec(s)" % _fails)

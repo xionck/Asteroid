@@ -151,7 +151,8 @@ func _get_speed_multiplier() -> float:
 
 ## Le sprint est un élan court : un appui donne `sprint_duration` secondes de
 ## sprint, même si on garde la touche enfoncée. Il faut relâcher puis
-## réappuyer pour en relancer un. Relâcher la touche coupe le sprint.
+## réappuyer pour en relancer un. Seul l'appui compte : relâcher ou garder la
+## touche enfoncée ne change rien, le sprint dure toujours sprint_duration.
 ## L'élan est immédiat : au début du sprint, la vitesse saute à la vitesse de
 ## sprint dans la direction demandée (pas d'accélération progressive). À la
 ## fin, le freinage normal (`deceleration`) ramène à la vitesse de marche.
@@ -159,10 +160,8 @@ func _update_sprint(delta: float) -> void:
 	if Input.is_action_just_pressed("sprint"):
 		_sprint_left = sprint_duration
 		_sprint_burst()
-	elif Input.is_action_pressed("sprint"):
-		_sprint_left = maxf(_sprint_left - delta, 0.0)
 	else:
-		_sprint_left = 0.0
+		_sprint_left = maxf(_sprint_left - delta, 0.0)
 
 
 ## Met tout de suite la vitesse au sol à la vitesse de sprint, dans la direction
