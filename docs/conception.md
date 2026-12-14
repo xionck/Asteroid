@@ -72,8 +72,8 @@ Victoire : survivre à la dernière vague / tuer le boss.
 | Élan sur les rebords (on décolle en haut d'une pente) | `planet_walker.gd` | `slope_launch` 1.0 |
 | Visuel qui épouse la pente | `planet_walker.gd` | `slope_footprint`, `slope_max_tilt_deg` |
 | Saut, sprint, tir principal en rafale, tir secondaire en éventail | `scripts/player.gd` | `jump_speed` 10, `sprint_multiplier` 1.6 |
-| Visée depuis la caméra (le viseur), bras qui suivent | `player.gd` `_update_aim()` | `aim_min_deg`/`aim_max_deg` |
-| Caméra élastique (souple pendant le sprint) | `player.gd` `_update_camera()` | `camera_stiffness`, `camera_sprint_stiffness` |
+| Visée : le regard haut / bas règle l'angle de tir (0 = balle à hauteur constante) ; le viseur s'affiche où la trajectoire courbe touche, bras qui suivent | `player.gd` `_update_aim()`, `_trace_shot()` | `aim_look_gain`, `aim_min_deg`/`aim_max_deg` |
+| Caméra élastique (souple pendant le sprint, se recolle vite après), placée haut pour voir l'horizon au-dessus du robot | `player.gd` `_update_camera()` | `camera_stiffness`, `camera_sprint_stiffness`, `camera_return_blend_speed` |
 | Balles qui suivent la courbure | `scripts/bullet.gd` | `speed` 30, `lifetime` 2 |
 
 Commandes : ZQSD / WASD (touches physiques), Espace saut, Shift sprint, clic gauche/droit

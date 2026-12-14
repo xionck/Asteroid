@@ -9,10 +9,12 @@ extends PlanetWalker
 ##   shoot_main                → tir principal : une balle jaune (maintenir = rafale)
 ##   shoot_secondary           → tir secondaire : 3 balles en éventail
 ## La souris gauche / droite fait tourner le personnage ; haut / bas fait
-## regarder plus haut ou plus bas. On tire là où pointe le viseur (centre de
-## l'écran) : les balles partent des armes et montent / descendent pour y aller.
+## regarder plus haut ou plus bas, ce qui règle aussi l'angle de tir (regard 0 =
+## balles à hauteur constante, qui suivent la courbure de la lune). Le viseur
+## s'affiche là où la trajectoire courbe de la balle touche quelque chose.
 
 const BULLET_SCENE := preload("res://scenes/bullet.tscn")
+const BULLET_SCRIPT := preload("res://scripts/bullet.gd")
 
 @export var jump_speed := 10.0
 @export var sprint_multiplier := 1.6     ## vitesse × ça pendant le sprint
@@ -26,7 +28,7 @@ const BULLET_SCENE := preload("res://scenes/bullet.tscn")
 @export var spread_angle_deg := 12.0     ## écart entre les balles de l'éventail
 @export var main_damage := 1.0           ## dégâts d'une balle du tir principal
 @export var secondary_damage := 1.0      ## dégâts de chaque balle de l'éventail
-## Ce que le viseur peut viser (rayon depuis la caméra).
+## Ce que le viseur peut viser (le long de la trajectoire des balles).
 @export_flags_3d_physics var aim_mask := CollisionLayers.MONDE | CollisionLayers.ENNEMIS | CollisionLayers.STRUCTURES_ENNEMIES
 
 @export_group("Visée")
@@ -39,13 +41,17 @@ const BULLET_SCENE := preload("res://scenes/bullet.tscn")
 ## elle toucherait le sol.
 @export_range(-60.0, 0.0) var look_min_deg := -20.0
 @export_range(0.0, 60.0) var look_max_deg := 20.0
-## Angle de tir le plus bas et le plus haut des armes (degrés ; 0 = horizontal).
+## Angle de tir le plus bas et le plus haut des armes (degrés ; 0 = à hauteur
+## constante au-dessus de la lune).
 @export_range(-80.0, 0.0) var aim_min_deg := -45.0
 @export_range(0.0, 80.0) var aim_max_deg := 60.0
+## Angle de tir = regard × ce gain (1 = regarder 10° plus haut tire 10° plus haut).
+@export var aim_look_gain := 1.0
+## Longueur d'un segment du tracé de la trajectoire pour le viseur (m) : plus
+## petit = plus précis, plus coûteux.
+@export var aim_trace_step := 1.0
 ## Point autour duquel la caméra tourne quand on regarde haut / bas (local au joueur).
 @export var aim_camera_pivot := Vector3(0, 0.5, 0)
-## Position du viseur à l'écran (0,0 = coin haut gauche, 1,1 = coin bas droit).
-@export var crosshair_screen := Vector2(0.5, 0.5)
 
 @export_group("Caméra élastique")
 ## La caméra est reliée au joueur par un "élastique" : raideur (plus grand =
@@ -54,8 +60,11 @@ const BULLET_SCENE := preload("res://scenes/bullet.tscn")
 @export var camera_sprint_stiffness := 4.5
 ## Amortissement de l'élastique (1 = aucun rebond, plus petit = rebondit).
 @export_range(0.1, 1.5) var camera_damping := 0.55
-## Vitesse de passage d'une raideur à l'autre (début / fin du sprint).
+## Vitesse de passage à la raideur souple, au début du sprint (la caméra se détache).
 @export var camera_blend_speed := 1.5
+## Vitesse de retour à la raideur normale, à la fin du sprint (la caméra se
+## recolle derrière le joueur). Plus grand = retour plus rapide.
+@export var camera_return_blend_speed := 8.0
 ## Retard maximal de la caméra (m) : au-delà, l'élastique ne s'étire plus.
 @export var camera_max_lag := 7.0
 
@@ -148,13 +157,12 @@ func _on_died(_source: Node) -> void:
 
 
 ## Tire une balle depuis l'arme `weapon_slot` du robot ("ArmeGauche" ou
-## "ArmeDroite") vers le point visé, tournée de `angle` (radians) vers la gauche.
+## "ArmeDroite"), droit devant avec l'angle de tir actuel, tournée de `angle`
+## (radians) vers la gauche.
 func _shoot(angle: float, weapon_slot: String, damage: float) -> void:
 	var start := _muzzle_position(weapon_slot)
-	var shot := _shot_towards(start, _aim_point)
-	var forward: Vector3 = shot[0]
-	var pitch: float = shot[1]
-	forward = forward.rotated((start - planet.global_position).normalized(), angle)
+	var up := (start - planet.global_position).normalized()
+	var forward := _shot_direction(start).rotated(up, angle)
 
 	# Taille : 15 % de la hauteur du joueur (lue dans sa forme de collision).
 	var player_height := 2.0
@@ -166,9 +174,9 @@ func _shoot(angle: float, weapon_slot: String, damage: float) -> void:
 	var bullet := BULLET_SCENE.instantiate()
 	bullet.planet = planet
 	bullet.direction = forward
-	# Une part de la vitesse fait monter (ou descendre) la balle vers le point visé.
-	bullet.speed = bullet_speed * cos(pitch)
-	bullet.climb_speed = bullet_speed * sin(pitch)
+	# Une part de la vitesse fait monter (ou descendre) la balle.
+	bullet.speed = bullet_speed * cos(_aim_pitch)
+	bullet.climb_speed = bullet_speed * sin(_aim_pitch)
 	bullet.shooter = self
 	bullet.damage = damage
 	bullet.scale = Vector3.ONE * diameter  # la scène bullet.tscn fait 1 m de diamètre
@@ -184,28 +192,37 @@ func _muzzle_position(weapon_slot: String) -> Vector3:
 	return global_position - global_basis.z * 0.8
 
 
-## Direction de départ (tangente à la planète) et angle de montée pour qu'une
-## balle partie de `start` passe par `target`. Les balles (bullet.gd) font le
-## tour de la planète en montant / descendant à vitesse constante : il faut
-## monter de (rayon visé - rayon de départ) pendant la distance au sol.
-## Retourne [direction, angle].
-func _shot_towards(start: Vector3, target: Vector3) -> Array:
+## Direction de départ d'une balle tirée depuis `start` : l'avant du joueur,
+## à plat sur la lune (tangente à la surface en `start`).
+func _shot_direction(start: Vector3) -> Vector3:
+	var up := (start - planet.global_position).normalized()
+	var fwd := -global_basis.z
+	return (fwd - up * fwd.dot(up)).normalized()
+
+
+## Suit la trajectoire courbe d'une balle (même calcul que bullet.gd) partie de
+## `start`, par segments de `aim_trace_step` m, jusqu'à la portée des balles.
+## Retourne le premier contact ({position, collider…}) ou {} si rien n'est touché ;
+## dans ce cas `end` reçoit le dernier point de la trajectoire.
+func _trace_shot(start: Vector3, pitch: float, end: Array) -> Dictionary:
 	var center := planet.global_position
-	var s_off := start - center
-	var t_off := target - center
-	var r := s_off.length()
-	var up := s_off / r
-	var dir := t_off - up * t_off.dot(up)
-	if dir.length_squared() < 0.0001:
-		dir = -global_basis.z - up * (-global_basis.z).dot(up)
-	dir = dir.normalized()
-	# Une balle qui monte tourne de moins en moins vite autour de la planète (son
-	# rayon grandit). Calcul exact : tan(angle) = ln(rayon visé / rayon de départ)
-	# / angle à parcourir autour du centre.
-	var arc := s_off.angle_to(t_off)
-	var pitch := atan2(log(maxf(t_off.length(), 0.01) / r), maxf(arc, 0.0001))
-	pitch = clampf(pitch, deg_to_rad(aim_min_deg), deg_to_rad(aim_max_deg))
-	return [dir, pitch]
+	var offset := start - center
+	var direction := _shot_direction(start)
+	var speed := bullet_speed * cos(pitch)
+	var climb := bullet_speed * sin(pitch)
+	var dt := aim_trace_step / bullet_speed
+	var steps := ceili(_bullet_lifetime / dt)
+	var space := get_world_3d().direct_space_state
+	for i in steps:
+		var next := BULLET_SCRIPT.step(offset, direction, speed, climb, dt)
+		var q := PhysicsRayQueryParameters3D.create(center + offset, center + next[0], aim_mask, [get_rid()])
+		var hit := space.intersect_ray(q)
+		if hit:
+			return hit
+		offset = next[0]
+		direction = next[1]
+	end.append(center + offset)
+	return {}
 
 
 ## Caméra au bout d'un élastique (ressort amorti) : elle vise la place qu'elle
@@ -227,7 +244,8 @@ func _update_camera(delta: float) -> void:
 	var horizontal := velocity - get_up() * velocity.dot(get_up())
 	var sprinting := _get_speed_multiplier() > 1.0 and horizontal.length() > move_speed * 1.05
 	var wanted := camera_sprint_stiffness if sprinting else camera_stiffness
-	_cam_stiffness = lerpf(_cam_stiffness, wanted, 1.0 - exp(-camera_blend_speed * delta))
+	var blend := camera_return_blend_speed if wanted > _cam_stiffness else camera_blend_speed
+	_cam_stiffness = lerpf(_cam_stiffness, wanted, 1.0 - exp(-blend * delta))
 	# Ressort : accélération = w² × écart - 2 × amortissement × w × vitesse
 	var w := _cam_stiffness
 	var accel := (target.origin - _cam_pos) * w * w - _cam_vel * 2.0 * camera_damping * w
@@ -240,29 +258,25 @@ func _update_camera(delta: float) -> void:
 	cam.global_transform = Transform3D(target.basis, _cam_pos)
 
 
-## Visée depuis la caméra : un rayon part de la caméra et passe par le viseur.
-## Le premier objet touché (sol, rocher, ennemi...) devient le point visé ;
-## sinon c'est le point du rayon à la portée des balles. Les bras se lèvent ou
-## se baissent vers ce point, et le viseur devient rouge sur un ennemi.
+## Visée : le regard haut / bas donne l'angle de tir (0 = balles à hauteur
+## constante). On suit la trajectoire courbe de la balle du tir principal : le
+## premier objet touché (sol, rocher, ennemi...) devient le point visé, sinon
+## c'est le bout de la trajectoire. Le viseur s'affiche sur ce point à l'écran
+## (il bouge donc un peu) et devient rouge sur un ennemi.
 func _update_aim() -> void:
 	var cam := get_node_or_null("Camera3D") as Camera3D
 	if cam == null or planet == null:
 		return
-	var screen := get_viewport().get_visible_rect().size * crosshair_screen
-	var from := cam.project_ray_origin(screen)
-	var ray_dir := cam.project_ray_normal(screen)
-	var reach := bullet_speed * _bullet_lifetime
-	var q := PhysicsRayQueryParameters3D.create(from, from + ray_dir * reach, aim_mask, [get_rid()])
-	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	_aim_pitch = clampf(_look_pitch * aim_look_gain, deg_to_rad(aim_min_deg), deg_to_rad(aim_max_deg))
+	var end := []
+	var hit := _trace_shot(_muzzle_position("ArmeGauche"), _aim_pitch, end)
 	var on_target := false
 	if hit:
 		_aim_point = hit.position
-		on_target = hit.collider is PlanetWalker
+		on_target = hit.collider.is_in_group("enemies") or hit.collider.is_in_group("enemy_structures")
 	else:
-		_aim_point = from + ray_dir * reach
+		_aim_point = end[0]
 
-	var shot := _shot_towards(_muzzle_position("ArmeGauche"), _aim_point)
-	_aim_pitch = shot[1]
 	var robot := get_node_or_null("Robot") as RobotBody
 	if robot:
 		# Les bras sont dans le repère du robot, qui peut pencher (pente) : on
@@ -272,4 +286,8 @@ func _update_aim() -> void:
 
 	var viseur := get_node_or_null("HUD/Viseur")
 	if viseur:
+		var size := get_viewport().get_visible_rect().size
+		var screen := size * 0.5
+		if not cam.is_position_behind(_aim_point):
+			screen = cam.unproject_position(_aim_point).clamp(Vector2.ZERO, size)
 		viseur.show_at(screen, on_target)

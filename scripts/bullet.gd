@@ -30,9 +30,19 @@ func _physics_process(delta: float) -> void:
 		queue_free()
 		return
 
-	# On fait "tourner" la balle autour du centre de la planète.
 	var center := planet.global_position
-	var offset := global_position - center
+	var next := step(global_position - center, direction, speed, climb_speed, delta)
+	global_position = center + next[0]
+	direction = next[1]
+
+
+## Un pas de trajectoire. `offset` = position par rapport au centre de la
+## planète, `direction` = direction de vol. Retourne [nouvel offset, nouvelle
+## direction]. Sert aussi au joueur pour tracer la trajectoire du viseur : les
+## deux calculs restent ainsi identiques.
+static func step(offset: Vector3, direction: Vector3, speed: float, climb_speed: float,
+		delta: float) -> Array:
+	# On fait "tourner" la balle autour du centre de la planète.
 	var r := offset.length()
 	var up := offset / r
 	direction = (direction - up * direction.dot(up)).normalized()  # reste tangente
@@ -42,8 +52,7 @@ func _physics_process(delta: float) -> void:
 	# Tir vers le haut ou le bas : on change la hauteur (une balle tirée vers le
 	# sol finit par le toucher).
 	new_offset *= maxf(r + climb_speed * delta, 0.0) / r
-	global_position = center + new_offset
-	direction = direction.rotated(axis, angle)
+	return [new_offset, direction.rotated(axis, angle)]
 
 
 ## Un corps physique : seul le monde arrête la balle. Les corps des personnages

@@ -31,7 +31,7 @@ transform = Transform3D(0.75, 0, 0, 0, 0.75, 0, 0, 0, 0.75, 0, -0.75, 0)
 shape = SubResource("ShapePlayer")
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=1913085766]
-transform = Transform3D(1, 0, 0, 0, 0.992872, 0.119185254, 0, -0.119185254, 0.992872, 0, 1.8646512, 4.373967)
+transform = Transform3D(1, 0, 0, 0, 0.97815, 0.20791, 0, -0.20791, 0.97815, 0, 3.5, 4.5)
 current = true
 
 [node name="HUD" type="CanvasLayer" parent="."]
