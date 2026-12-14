@@ -1,0 +1,128 @@
+extends Node
+## Joue un scénario de tools/capture/scenarios.gd et en fait une planche de photos.
+##
+##   Godot_console.exe --path . --resolution 1280x720 --fixed-fps 60 \
+##     res://tools/capture/scenario.tscn -- --scenario=sprint
+##
+## Résultat : rapports/captures/<nom>.png (non versionné), et une ligne
+## « PHOTO » par photo dans la sortie (valeurs mesurées à cet instant).
+## La scène Main est ajoutée sous ce nœud : il « appuie sur les touches » avant
+## que le joueur les lise, à chaque frame.
+
+const MAIN := preload("res://scenes/main.tscn")
+const SCENARIOS := preload("res://tools/capture/scenarios.gd")
+const THUMB := Vector2i(640, 360)  ## taille d'une photo sur la planche
+const COLUMNS := 3
+
+var _name := ""
+var _sc: Dictionary
+var _t := 0.0
+var _next_step := 0
+var _next_photo := 0
+var _turn_rate := 0.0  # °/s
+var _photos: Array[Image] = []
+var _player: Node
+var _main: Node
+var _hud: Label
+var _busy := false
+
+
+func _ready() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--scenario="):
+			_name = arg.get_slice("=", 1)
+	if not SCENARIOS.SCENARIOS.has(_name):
+		push_error("scénario inconnu « %s ». Connus : %s" % [_name, ", ".join(SCENARIOS.SCENARIOS.keys())])
+		get_tree().quit(2)
+		return
+	_sc = SCENARIOS.SCENARIOS[_name]
+	_main = MAIN.instantiate()
+	add_child(_main)
+	_player = _main.get_node("Player")
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	add_child(layer)
+	_hud = Label.new()
+	_hud.position = Vector2(12, 8)
+	_hud.add_theme_font_size_override("font_size", 30)
+	_hud.add_theme_color_override("font_color", Color.WHITE)
+	_hud.add_theme_color_override("font_outline_color", Color.BLACK)
+	_hud.add_theme_constant_override("outline_size", 8)
+	layer.add_child(_hud)
+	print("SCÉNARIO %s : %s" % [_name, _sc["description"]])
+
+
+func _physics_process(delta: float) -> void:
+	if _sc.is_empty() or _busy:
+		return
+	var steps: Array = _sc["etapes"]
+	while _next_step < steps.size() and steps[_next_step][0] <= _t:
+		_apply(steps[_next_step])
+		_next_step += 1
+	if _turn_rate != 0.0:
+		_player.set("_mouse_turn", deg_to_rad(_turn_rate) * delta)
+	_hud.text = _status()
+	var photos: Array = _sc["photos"]
+	if _next_photo < photos.size() and _t >= photos[_next_photo]:
+		_next_photo += 1
+		_take_photo()
+	elif _t >= _sc["duree"] and _next_photo >= photos.size():
+		_finish()
+	_t += delta
+
+
+func _apply(step: Array) -> void:
+	match step[1]:
+		"appui":
+			Input.action_press(step[2])
+		"relache":
+			Input.action_release(step[2])
+		"rotation":
+			_turn_rate = step[2]
+		"regard":
+			_player.set("_look_pitch", deg_to_rad(step[2]))
+		_:
+			push_error("commande inconnue : %s" % step[1])
+
+
+## Une ligne de valeurs utiles, affichée sur la photo et écrite dans la sortie.
+func _status() -> String:
+	var up: Vector3 = _player.get_up()
+	var v: Vector3 = _player.velocity
+	var horiz := (v - up * v.dot(up)).length()
+	var target: Transform3D = _player.global_transform * _player._camera_rest
+	var lag: float = _player.get_node("Camera3D").global_position.distance_to(target.origin)
+	var sol := "au sol" if _player.is_on_floor() else "en l'air"
+	var sprint := "  SPRINT" if _player._sprint_left > 0.0 else ""
+	var hp: float = _player.get_node("Health").hp
+	var enemies := get_tree().get_nodes_in_group("enemies").size()
+	return "%s  t=%.2f s%s\n%.1f m/s  %s  caméra -%.1f m\nPV %d  ennemis %d" % [
+		_name, _t, sprint, horiz, sol, lag, int(hp), enemies]
+
+
+func _take_photo() -> void:
+	_busy = true
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	img.resize(THUMB.x, THUMB.y, Image.INTERPOLATE_BILINEAR)
+	_photos.append(img)
+	print("PHOTO %d | %s" % [_photos.size(), _hud.text.replace("\n", " | ")])
+	_busy = false
+
+
+func _finish() -> void:
+	set_physics_process(false)
+	for a in InputMap.get_actions():
+		Input.action_release(a)
+	var rows := ceili(_photos.size() / float(COLUMNS))
+	var cols := mini(COLUMNS, _photos.size())
+	var sheet := Image.create(cols * THUMB.x, rows * THUMB.y, false, _photos[0].get_format())
+	for i in _photos.size():
+		sheet.blit_rect(_photos[i], Rect2i(Vector2i.ZERO, THUMB),
+			Vector2i((i % COLUMNS) * THUMB.x, (i / COLUMNS) * THUMB.y))
+	var dir := ProjectSettings.globalize_path("res://rapports/captures")
+	DirAccess.make_dir_recursive_absolute(dir)
+	var path := dir.path_join(_name + ".png")
+	sheet.save_png(path)
+	print("PLANCHE : ", path)
+	get_tree().quit()

@@ -1,0 +1,51 @@
+# Protocole de test
+
+But : vérifier une feature sans jouer, et donner un résultat lisible sur un
+téléphone (rapport texte et planches de photos).
+
+## Lancer
+
+```bash
+bash tools/protocole.sh                  # tout : démarrage, tests, mesures, captures (~4 min)
+bash tools/protocole.sh tests            # démarrage + tests automatiques (~30 s, sans fenêtre)
+bash tools/protocole.sh capture sprint   # une ou plusieurs captures (ouvre une fenêtre ~5 s)
+bash tools/protocole.sh mesures          # mesures chiffrées (caméra, envol au sprint)
+```
+
+Code de sortie 0 = tout est bon. Résultats dans `rapports/` (non versionné) :
+
+| Fichier | Contenu |
+|---|---|
+| `rapports/rapport.md` | Bilan : commit testé, tests ok / échec, mesures, valeurs à chaque photo |
+| `rapports/captures/<scénario>.png` | Planche de photos du scénario ; chaque photo porte l'instant, la vitesse, au sol / en l'air, le retard caméra, les PV et le nombre d'ennemis |
+| `rapports/logs/*.txt` | Sortie complète de Godot pour chaque étape |
+
+## Les quatre niveaux
+
+1. **Démarrage** : la scène principale tourne 5 s sans erreur de script.
+2. **Tests automatiques** (`tools/tests/test_*.tscn`, sans fenêtre) : vérifications
+   qui passent ou échouent. Un nouveau `test_*.tscn` est pris en compte tout seul.
+3. **Mesures** (`tools/tests/mesure_*.tscn`) : chiffres à comparer aux valeurs
+   visées dans `conception.md` (retard et retour de la caméra, envol au sprint).
+4. **Captures** (`tools/capture/scenarios.gd`) : scénarios joués sans clavier,
+   photographiés à des instants choisis. Pour juger ce qui ne se mesure pas bien
+   (lisibilité, cadrage, sensation).
+
+## Tester une nouvelle feature
+
+1. Ajouter des vérifications dans un `tools/tests/test_*.gd` (ou en créer un,
+   avec sa scène `.tscn`) : ce qui doit être vrai, avec un message clair.
+2. Ajouter un scénario dans `tools/capture/scenarios.gd` : touches à des
+   instants, rotation, regard, et instants des photos.
+3. `bash tools/protocole.sh` puis lire `rapports/rapport.md` et les planches.
+4. Après chaque commit : envoyer le rapport et les planches utiles sur le
+   téléphone, et mettre à jour le sheet GA_tasks.
+
+## Limites
+
+- Les captures ouvrent une vraie fenêtre (rendu Vulkan) : il faut un écran
+  allumé sur le PC. Les tests et mesures tournent sans fenêtre.
+- `--fixed-fps 60` rend les scénarios reproductibles, mais les ennemis gardent
+  leur propre comportement.
+- Les planches ne remplacent pas une partie jouée : elles montrent des instants,
+  pas la sensation en continu.

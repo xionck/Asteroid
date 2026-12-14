@@ -10,3 +10,6 @@ Thumbs.db
 
 # Blender
 *.blend1
+
+# Rapports du protocole de test
+rapports/
