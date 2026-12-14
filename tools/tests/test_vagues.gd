@@ -70,6 +70,27 @@ func _ready() -> void:
 		"la charge touche le joueur : -10 PV après %.1f s (PV %s)" % [hit_t, php.hp])
 	await _frames(2)
 	_check(m1.state == m1.State.RECUPERE, "après la frappe, il récupère (vulnérable)")
+	# Récupération : immobile 3 s ; puis pas de nouvelle annonce avant 6 s depuis la charge.
+	var charge_t := hit_t  # la charge a commencé un peu avant la frappe
+	var pos0: Vector3 = m1.global_position
+	var recup := 0.0
+	var moved := 0.0
+	var next_annonce := -1.0
+	var t2 := hit_t
+	for i in int(hz * 9):
+		await get_tree().physics_frame
+		t2 += 1.0 / hz
+		if m1.state == m1.State.RECUPERE:
+			recup += 1.0 / hz
+			moved = maxf(moved, m1.global_position.distance_to(pos0))
+		if m1.state == m1.State.ANNONCE:
+			next_annonce = t2
+			break
+	_check(absf(recup - m1.recover_time) < 0.1 and moved < 0.3,
+		"après la frappe, il reste immobile %.1f s (bouge de %.2f m)" % [recup, moved])
+	_check(next_annonce < 0.0 or next_annonce - charge_t >= 6.0 - 0.7,
+		"il ne réattaque pas avant 6 s (nouvelle annonce %.1f s après la frappe)" % (next_annonce - charge_t))
+	_check(next_annonce > 0.0, "il réattaque ensuite")
 	m1.queue_free()
 
 	# --- Esquive : on se décale de 4 m pendant l'annonce, la charge rate ---

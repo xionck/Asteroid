@@ -8,11 +8,16 @@ extends EnemyBase
 ##   partie (`telegraph_track_ratio`), puis sa direction est figée.
 ## - CHARGE : bond en ligne droite (direction figée) à `charge_speed` ; s'il
 ##   arrive au contact de la cible, il frappe une fois (`data.damage`).
-## - RECUPERE : immobile `data.attack_cooldown` s, le moment de le punir.
+## - RECUPERE : immobile `recover_time` s après la charge (touchée ou ratée),
+##   le moment de le punir.
+## Entre deux attaques, au moins `data.attack_cooldown` s (depuis le début de la
+## charge) : en attendant, il revient vers la cible mais s'arrête à distance d'attaque.
 
 enum State { CHERCHE_CIBLE, APPROCHE, ANNONCE, CHARGE, RECUPERE }
 
 @export var telegraph_time := 0.5   ## durée de l'annonce avant la charge (s)
+## Immobilité après la charge, touchée ou ratée (s) : le moment de le punir.
+@export var recover_time := 3.0
 ## Part de l'annonce pendant laquelle il suit encore la cible des yeux ; ensuite
 ## sa direction est figée : un pas de côté à ce moment fait rater la charge.
 @export_range(0.0, 1.0) var telegraph_track_ratio := 0.5
@@ -33,6 +38,7 @@ enum State { CHERCHE_CIBLE, APPROCHE, ANNONCE, CHARGE, RECUPERE }
 var state := State.CHERCHE_CIBLE
 var _state_time := 0.0
 var _has_hit := false
+var _cooldown_left := 0.0         # temps avant de pouvoir réattaquer (s)
 var _visual: Node3D = null
 var _materials: Array[StandardMaterial3D] = []
 var _detour_dir := Vector3.ZERO   # direction du contournement (monde)
@@ -68,6 +74,7 @@ func _set_state(s: State) -> void:
 		_visual.scale = Vector3.ONE
 	if s == State.CHARGE:
 		_has_hit = false
+		_cooldown_left = data.attack_cooldown if data else 6.0
 		var up := get_up()
 		var fwd := -global_basis.z
 		fwd = (fwd - up * fwd.dot(up)).normalized()
@@ -76,6 +83,7 @@ func _set_state(s: State) -> void:
 
 func _update_state(delta: float) -> void:
 	_state_time += delta
+	_cooldown_left = maxf(_cooldown_left - delta, 0.0)
 	if target != null and not is_instance_valid(target):
 		target = null
 	match state:
@@ -87,7 +95,7 @@ func _update_state(delta: float) -> void:
 			_update_detour(delta)
 			if target == null:
 				_set_state(State.CHERCHE_CIBLE)
-			elif global_position.distance_to(target.global_position) <= _attack_range() \
+			elif _cooldown_left <= 0.0 and _in_range() \
 					and absf(angle_to_point(target.global_position)) <= deg_to_rad(attack_angle_deg):
 				_set_state(State.ANNONCE)
 		State.ANNONCE:
@@ -107,7 +115,7 @@ func _update_state(delta: float) -> void:
 			if _has_hit or _state_time >= charge_time:
 				_set_state(State.RECUPERE)
 		State.RECUPERE:
-			if _state_time >= (data.attack_cooldown if data else 0.8):
+			if _state_time >= recover_time:
 				_set_state(State.CHERCHE_CIBLE)
 
 
@@ -155,9 +163,19 @@ func _attack_range() -> float:
 	return data.attack_range if data else 8.0
 
 
+func _in_range() -> bool:
+	return target != null \
+			and global_position.distance_to(target.global_position) <= _attack_range()
+
+
 func _get_move_input() -> Vector2:
 	match state:
-		State.APPROCHE, State.CHARGE:
+		State.APPROCHE:
+			# Pas encore le droit de réattaquer : il attend à distance d'attaque.
+			if _cooldown_left > 0.0 and _in_range():
+				return Vector2.ZERO
+			return Vector2(0.0, 1.0)
+		State.CHARGE:
 			return Vector2(0.0, 1.0)
 	return Vector2.ZERO
 

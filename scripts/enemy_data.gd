@@ -13,6 +13,6 @@ extends Resource
 @export var turn_speed := 3.0             ## vitesse de rotation (radians/s)
 @export var damage := 10.0                ## dégâts d'une attaque
 @export var attack_range := 8.0           ## distance à la cible où il lance son attaque (m)
-@export var attack_cooldown := 0.8        ## pause après une attaque (s) : il est vulnérable
+@export var attack_cooldown := 0.8        ## délai minimal entre deux attaques (s), compté depuis le début de la charge
 @export var score := 10                   ## points rapportés quand il meurt
 @export var color := Color(0.55, 1.0, 0.1) ## couleur d'identification du type

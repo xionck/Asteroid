@@ -151,7 +151,8 @@ Forme provisoire : corps vert acide aplati et deux pinces violettes (primitives 
 | Approche | Court vers le joueur le plus proche ; bloqué par un rocher ou un bâtiment, il longe l'obstacle du côté du joueur jusqu'à ce que le chemin soit libre sur 6 m | 10 m/s ±10 % par ennemi, rotation 3 rad/s |
 | Annonce (télégraphe) | À 8 m, s'arrête, gonfle (×1,2) et clignote en blanc ; vise le joueur pendant la première moitié, puis sa direction se fige | 0,5 s |
 | Charge | Bond en ligne droite ; frappe une fois au contact (centres à moins de 1,8 m) | 20 m/s, 0,6 s max, 10 dégâts |
-| Récupère | Immobile : le moment de le punir | 0,8 s |
+| Récupère | Immobile après la charge, touchée ou ratée : le moment de le punir | 3 s (`recover_time`) |
+| Entre deux attaques | Au moins 6 s depuis le début de la charge ; en attendant, il revient vers le joueur mais s'arrête à 8 m (distance d'attaque) | 6 s (`attack_cooldown`) |
 
 PV 3 (3 balles du tir principal). Esquive : un pas de côté pendant la seconde
 moitié de l'annonce (vérifié par `test_vagues`).
