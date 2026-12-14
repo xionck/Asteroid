@@ -71,7 +71,7 @@ Victoire : survivre à la dernière vague / tuer le boss.
 | Inertie (accélération, freinage, contrôle en l'air) | `planet_walker.gd` | `acceleration` 20, `deceleration` 25, `air_control` 0.4 |
 | Élan sur les rebords (on décolle en haut d'une pente) | `planet_walker.gd` | `slope_launch` 1.0 |
 | Visuel qui épouse la pente | `planet_walker.gd` | `slope_footprint`, `slope_max_tilt_deg` |
-| Saut, sprint, tir principal en rafale, tir secondaire en éventail | `scripts/player.gd` | `jump_speed` 10, `sprint_multiplier` 1.6 |
+| Saut, sprint, tir principal en rafale, tir secondaire en éventail | `scripts/player.gd` | `jump_speed` 10, `sprint_multiplier` 1.92, `sprint_duration` 0.3 s |
 | Visée : le regard haut / bas règle l'angle de tir (0 = balle à hauteur constante) ; le viseur s'affiche où la trajectoire courbe touche, bras qui suivent | `player.gd` `_update_aim()`, `_trace_shot()` | `aim_look_gain`, `aim_min_deg`/`aim_max_deg` |
 | Caméra élastique (souple pendant le sprint, se recolle vite après), placée haut pour voir l'horizon au-dessus du robot | `player.gd` `_update_camera()` | `camera_stiffness`, `camera_sprint_stiffness`, `camera_return_blend_speed` |
 | Balles qui suivent la courbure | `scripts/bullet.gd` | `speed` 30, `lifetime` 2 |
@@ -100,7 +100,7 @@ Chaque item est petit et isolé ; à ajouter progressivement :
 
 | Pouvoir | Effet | Pistes de réglage |
 |---|---|---|
-| **Sprint** (existe en version simple) | Vitesse × 1.6 tant que maintenu | Passer à une jauge d'énergie ? Dash court au début du sprint ? |
+| **Sprint** (**Décidé** : élan court) | Vitesse × 1.92 pendant 0,3 s par appui ; garder la touche n'allonge pas le sprint, il faut réappuyer | Jauge d'énergie ou temps de recharge entre deux sprints ? |
 | **Bouclier** | Bloque les dégâts (frontal ou bulle) pendant quelques secondes | Durée 2–3 s, recharge 8–10 s ; repousse les ennemis au contact ? |
 | **Trace brûlante** | Le robot laisse au sol une traînée de feu qui inflige des dégâts sur la durée | Active pendant le sprint ? Durée de vie de la traînée 2–3 s |
 

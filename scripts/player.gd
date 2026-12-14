@@ -5,7 +5,7 @@ extends PlanetWalker
 ##   forward / backward        → avancer / reculer
 ##   strafe_left / strafe_right → pas de côté
 ##   jump                      → sauter
-##   sprint                    → courir (maintenir)
+##   sprint                    → élan de sprint court (un appui = sprint_duration s)
 ##   shoot_main                → tir principal : une balle jaune (maintenir = rafale)
 ##   shoot_secondary           → tir secondaire : 3 balles en éventail
 ## La souris gauche / droite fait tourner le personnage ; haut / bas fait
@@ -17,7 +17,8 @@ const BULLET_SCENE := preload("res://scenes/bullet.tscn")
 const BULLET_SCRIPT := preload("res://scripts/bullet.gd")
 
 @export var jump_speed := 10.0
-@export var sprint_multiplier := 1.6     ## vitesse × ça pendant le sprint
+@export var sprint_multiplier := 1.92    ## vitesse × ça pendant le sprint
+@export var sprint_duration := 0.3       ## durée d'un sprint par appui (s)
 @export var mouse_sensitivity := 0.003   ## radians par pixel de souris
 
 @export_group("Tir")
@@ -80,6 +81,7 @@ var _cam_vel := Vector3.ZERO
 var _cam_stiffness := 0.0         # raideur actuelle (passe en douceur d'une valeur à l'autre)
 var _cam_started := false
 var _bullet_lifetime := 2.0       # durée de vie d'une balle (lue dans bullet.tscn) : portée
+var _sprint_left := 0.0           # temps de sprint restant (s)
 
 
 func _ready() -> void:
@@ -122,7 +124,19 @@ func _get_turn_angle(_delta: float) -> float:
 
 
 func _get_speed_multiplier() -> float:
-	return sprint_multiplier if Input.is_action_pressed("sprint") else 1.0
+	return sprint_multiplier if _sprint_left > 0.0 else 1.0
+
+
+## Le sprint est un élan court : un appui donne `sprint_duration` secondes de
+## sprint, même si on garde la touche enfoncée. Il faut relâcher puis
+## réappuyer pour en relancer un. Relâcher la touche coupe le sprint.
+func _update_sprint(delta: float) -> void:
+	if Input.is_action_just_pressed("sprint"):
+		_sprint_left = sprint_duration
+	elif Input.is_action_pressed("sprint"):
+		_sprint_left = maxf(_sprint_left - delta, 0.0)
+	else:
+		_sprint_left = 0.0
 
 
 func _get_jump_speed() -> float:
@@ -132,6 +146,7 @@ func _get_jump_speed() -> float:
 
 
 func _physics_process(delta: float) -> void:
+	_update_sprint(delta)
 	super(delta)  # d'abord le déplacement (code de PlanetWalker)
 	_update_camera(delta)
 	_update_aim()
