@@ -463,3 +463,18 @@ docs/     ce document
 
 Suivi au quotidien : Google Sheet « GA_tasks »
 (https://docs.google.com/spreadsheets/d/1siwtjNvCatW-xlVhkPBaSpHQqSB56tXyaj6ygAOkSGo).
+
+### Reprise — point au 14/12/2026
+
+Étapes 2 et 3 faites ; dernier commit `c79501e`, branche `feature/controller`
+(25 commits pas encore poussés sur GitHub). Protocole complet : tout est bon.
+
+À faire ensuite, dans l'ordre (détail dans le sheet, onglet « Tâches ») :
+
+1. **T48** — pousser `feature/controller` (avec l'accord de l'équipe).
+2. **T49** — ennemi **Tireur** (début de l'étape 4) : hérite d'`EnemyBase`, stats dans
+   `data/ennemis/tireur.tres`, projectiles = `bullet.gd` avec `shooter` et couche
+   PROJ_E (16), attaque annoncée, ajout aux vagues, test et capture.
+3. **T50** Spray puis **T51** AOE.
+4. **T52** — Mêlée : répulsion entre ceux qui ont une attaque prête (voir §5 « À revoir »).
+5. **T53** — trancher la question 5 (§13) avant l'étape 5 (pouvoirs).
