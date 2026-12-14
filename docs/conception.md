@@ -1,0 +1,349 @@
+# GunningAsteroid — Document de conception technique
+
+> Document de référence pour le développement (humain et Claude).
+> **Décidé** = validé par l'équipe. **Proposé** = piste par défaut, à confirmer.
+> **Question** = rien n'est tranché, demander avant d'implémenter.
+> À mettre à jour à chaque décision importante.
+
+---
+
+## 1. Vision
+
+Shoot them up en 3D à la troisième personne sur une petite lune sphérique. Le joueur
+pilote un robot de combat modulaire et défend des objectifs contre des vagues d'aliens.
+
+**Fantasme du joueur : être une machine à tuer hyper puissante.** Il est plus fort que
+chaque ennemi pris seul ; c'est le nombre, les synergies (structures de buff) et la
+pression sur les objectifs qui créent la difficulté.
+
+### Piliers (arbitrent toute décision)
+
+1. **Nerveux et juteux** : chaque action répond tout de suite et se voit, s'entend, se sent
+   (recul, flash, secousse, particules, hit-stop).
+2. **Puissance du joueur** : ennemis nombreux mais fragiles, pouvoirs spectaculaires,
+   dégâts lisibles. On ne punit pas le joueur par des contrôles lents.
+3. **Lisibilité** : en pleine mêlée, on doit identifier d'un coup d'œil le type d'ennemi,
+   l'attaque qui arrive et l'objectif menacé.
+4. **Le robot est le build** : changer une pièce change la façon de jouer, pas seulement
+   des chiffres.
+
+---
+
+## 2. Boucle de jeu
+
+```
+Préparation (choix du robot / pièces)
+  → Vague N : les ennemis apparaissent et visent les objectifs ou le joueur
+  → Le joueur tue, protège, détruit les structures ennemies
+  → Fin de vague : court répit (réparer, récupérer, changer de pièce ?)
+  → Vague N+1, plus dense ou nouveaux types… toutes les X vagues : Boss ?
+Défaite : tous les objectifs détruits **ou** le joueur mort (**Décidé** : la mort du
+joueur met fin à la partie, pas de réapparition).
+Victoire : survivre à la dernière vague / tuer le boss.
+```
+
+### Objectifs à protéger — **Décidé** (principe), détails **Proposé**
+
+- Bâtiments de la base lunaire déjà présents (`module_habitat`, `dome`, `tour_antenne`,
+  `panneau_solaire`…) : certains deviennent des **objectifs** avec des PV.
+- Les ennemis choisissent une cible : objectif le plus proche, ou le joueur s'il est
+  proche et les gêne (agro).
+- Indicateur HUD : PV de chaque objectif + flèche ou marqueur à l'écran quand l'un d'eux
+  est attaqué hors champ.
+
+### Vagues — **Décidé**
+
+- Pilotées par des données : une ressource `WaveData` (.tres) par vague, qui liste des
+  groupes `{type d'ennemi, nombre, point d'apparition, délai}`.
+- Points d'apparition : marqueurs (`Marker3D`, groupe `spawn_points`) posés sur la lune,
+  hors des cratères jouables (réutiliser `lune_craters.json` comme dans `props.py`).
+- Montée en difficulté : nombre, mélange des types, structures de buff, élites.
+
+---
+
+## 3. Contrôles et game feel
+
+### Existant (branche `feature/controller`)
+
+| Élément | Où | Paramètres clés |
+|---|---|---|
+| Gravité vers le centre de la lune, marche sur la sphère | `scripts/planet_walker.gd` (base joueur + ennemis) | `gravity_strength` 20, `move_speed` 8, `strafe_speed` 6 |
+| Inertie (accélération, freinage, contrôle en l'air) | `planet_walker.gd` | `acceleration` 20, `deceleration` 25, `air_control` 0.4 |
+| Élan sur les rebords (on décolle en haut d'une pente) | `planet_walker.gd` | `slope_launch` 1.0 |
+| Visuel qui épouse la pente | `planet_walker.gd` | `slope_footprint`, `slope_max_tilt_deg` |
+| Saut, sprint, tir principal en rafale, tir secondaire en éventail | `scripts/player.gd` | `jump_speed` 10, `sprint_multiplier` 1.6 |
+| Visée depuis la caméra (le viseur), bras qui suivent | `player.gd` `_update_aim()` | `aim_min_deg`/`aim_max_deg` |
+| Caméra élastique (souple pendant le sprint) | `player.gd` `_update_camera()` | `camera_stiffness`, `camera_sprint_stiffness` |
+| Balles qui suivent la courbure | `scripts/bullet.gd` | `speed` 30, `lifetime` 2 |
+
+Commandes : ZQSD / WASD (touches physiques), Espace saut, Shift sprint, clic gauche/droit
+tir, souris pour tourner et viser.
+
+### Cible : « juteux » — **Proposé**
+
+Chaque item est petit et isolé ; à ajouter progressivement :
+
+- **Tir** : recul visuel de l'arme, flash au canon (`Muzzle`), légère secousse caméra,
+  douille / étincelles.
+- **Impact** : hit-flash blanc de l'ennemi (1–2 frames), nombre de dégâts optionnel,
+  particules à la couleur de l'ennemi.
+- **Mort ennemie** : explosion, débris, **hit-stop** de 30–60 ms sur les gros kills,
+  slow-motion très court sur le dernier ennemi d'une vague.
+- **Déplacement** : traînée / poussière au sprint, atterrissage avec squash et nuage de
+  poussière, FOV qui s'élargit au sprint.
+- **Son** : chaque action a un son ; superposer les variantes pour éviter la répétition.
+- Centraliser la secousse caméra dans une fonction `add_trauma(amount)` sur le joueur.
+
+---
+
+## 4. Pouvoirs — **Décidé** (liste), valeurs **Proposé**
+
+| Pouvoir | Effet | Pistes de réglage |
+|---|---|---|
+| **Sprint** (existe en version simple) | Vitesse × 1.6 tant que maintenu | Passer à une jauge d'énergie ? Dash court au début du sprint ? |
+| **Bouclier** | Bloque les dégâts (frontal ou bulle) pendant quelques secondes | Durée 2–3 s, recharge 8–10 s ; repousse les ennemis au contact ? |
+| **Trace brûlante** | Le robot laisse au sol une traînée de feu qui inflige des dégâts sur la durée | Active pendant le sprint ? Durée de vie de la traînée 2–3 s |
+
+Implémentation proposée : un nœud `Ability` par pouvoir (script commun : `cooldown`,
+`duration`, `energy_cost`, signaux `activated` / `ended`), enfants d'un nœud `Abilities`
+du joueur. Les pièces du robot peuvent ajouter, remplacer ou modifier un pouvoir (§7).
+
+---
+
+## 5. Ennemis — aliens
+
+### Règles communes
+
+- Tous héritent de `PlanetWalker` (marche sur la lune gratuite) via un script de base
+  `enemy_base.gd` : PV, cible actuelle, réception de dégâts, mort, buffs reçus.
+- Comportement en petite **machine à états** : `CHERCHE_CIBLE → APPROCHE → ATTAQUE →
+  (RECUPERE)`. L'attaque est toujours **annoncée** (télégraphe : lueur, son, pose) avant
+  d'infliger des dégâts.
+- Statistiques dans une ressource `EnemyData` (.tres) : PV, vitesse, dégâts, portée,
+  cadence, score, couleur d'identification.
+- Silhouette et couleur propres à chaque type (lisibilité, pilier 3).
+
+### Les 4 types — **Décidé**
+
+| Type | Rôle | Attaque | Contre-jeu |
+|---|---|---|---|
+| **Mêlée** | Nombreux, rapides, fragiles ; pression constante | Charge puis frappe au contact | Strafe, tir en rafale, trace brûlante |
+| **Tireur** (shoot) | Distance moyenne, reste à portée | Projectiles lents et visibles, un à la fois | Esquive latérale, bouclier |
+| **Spray** | Contrôle de zone devant lui | Gerbe de projectiles en éventail ou cône (acide ?) | Le contourner, l'attaquer de côté |
+| **AOE** | Lent, résistant, menace les objectifs | Zone marquée au sol qui explose après un délai | Sortir de la zone, le tuer en priorité |
+
+**Décidé** : les projectiles ennemis suivent la courbure de la lune, comme `bullet.gd` ;
+on réutilise le même script avec un `shooter` et une couche de collision différents.
+
+### Boss — **Question**
+
+À décider : un boss toutes les N vagues, ou un seul boss final ? Proposition : un boss
+qui combine les 4 types d'attaques par phases et se protège avec des structures de buff
+à détruire d'abord.
+
+### Structures ennemies — **Décidé** (principe)
+
+Bâtiments aliens qui apparaissent pendant les vagues et **renforcent les ennemis dans
+leur rayon** tant qu'ils ne sont pas détruits.
+
+| Structure | Buff (proposé) |
+|---|---|
+| Générateur de bouclier | Bouclier qui absorbe X dégâts sur les ennemis proches |
+| Accélérateur | Vitesse de déplacement et d'attaque +30 % |
+| Autres pistes | Soin sur la durée, renfort de dégâts, apparition de petits ennemis (nid) |
+
+- Implémentation : `Area3D` de rayon R ; à l'entrée et à la sortie, appliquer ou retirer
+  un `Buff` sur l'ennemi (empilable ou non, à préciser). Lien visuel (rayon lumineux)
+  entre la structure et chaque ennemi buffé, pour qu'on comprenne quoi détruire.
+- Elles ont des PV, et une destruction satisfaisante (grosse explosion = récompense).
+
+---
+
+## 6. Armes
+
+- Une arme = une scène dont l'origine est le point d'attache et qui contient un
+  `Marker3D` nommé `Muzzle` (convention existante, voir `robot_body.gd`).
+- Bras gauche = tir principal, bras droit = tir secondaire (existant).
+- **Proposé** : statistiques dans une ressource `WeaponData` (cadence, dégâts, vitesse,
+  dispersion, nombre de projectiles, type de projectile) pour que changer d'arme ne
+  demande que de remplacer la pièce.
+- Visuel : canons et projectiles **émissifs** (voir §9), flash au canon.
+
+---
+
+## 7. Robot personnalisable
+
+### Existant
+
+`scripts/robot_body.gd` (`RobotBody`) : robot monté pièce par pièce sur des sockets.
+`set_part("Propulseur", scene)` remplace une pièce.
+
+```
+Base (suit le déplacement)
+  Chassis, Roues ×6
+Corps (regarde devant)
+  Propulseur, Antenne
+  BrasGauche/ArmeGauche (tir principal)
+  BrasDroit/ArmeDroite (tir secondaire)
+```
+
+Les sources sont dans `assets/robot/source/Robot_modulaire.blend` et sont exportées par
+`export_parts.py` vers `assets/robot/parts/*.gltf`.
+
+### Cible — **Proposé**
+
+Chaque pièce apporte une ressource `PartData` : modificateurs de stats (vitesse, PV,
+accélération…) **et/ou** un changement de gameplay :
+
+| Rubrique | Exemples d'effet gameplay |
+|---|---|
+| Chassis / roues | Chenilles : lent mais pas de recul ; roues légères : plus d'inertie, plus de vitesse |
+| Propulseur | Donne ou modifie le saut, double saut, dash, hover |
+| Antenne | Radar (ennemis hors champ), portée de visée, temps de recharge des pouvoirs |
+| Bras / armes | Type de tir (rafale, fusil à pompe, laser continu, lance-roquettes) |
+| Corps | PV, bouclier, pouvoir actif principal |
+
+Le joueur recalcule ses stats en additionnant les `PartData` montées (signal
+`parts_changed` de `RobotBody`).
+
+---
+
+## 8. Multijoueur — **Envisagé** (pas pour tout de suite)
+
+On ne le code pas maintenant, mais on évite de se fermer la porte :
+
+- **Séparer l'intention de l'exécution** : le joueur lit les entrées dans
+  `_get_move_input()` / `_get_turn_angle()` (déjà le cas). En réseau, ces valeurs
+  viendront du client propriétaire.
+- **Pas de singletons « le joueur »** : toujours passer par le groupe `players` (il peut y
+  en avoir plusieurs), et ne jamais supposer `get_first_node_in_group("player")`.
+- **L'état du jeu vit à un seul endroit** (PV, vagues, objectifs) : un nœud ou autoload
+  `GameState` qui deviendra autorité serveur.
+- Les dégâts sont appliqués par une seule fonction `take_damage(amount, source)`, facile
+  à réserver au serveur plus tard.
+- Cible probable : Godot High-level Multiplayer (`MultiplayerSpawner` /
+  `MultiplayerSynchronizer`), coop 2–4 joueurs, hôte qui fait autorité.
+- **Question** : coop seulement, ou du versus aussi ?
+
+---
+
+## 9. Direction visuelle
+
+| Sujet | Statut | Notes |
+|---|---|---|
+| **Cel shading** | **Question** (piste forte) | Shader toon : 2–3 paliers de lumière + contour (outline par coque inversée ou post-process). À tester sur le robot et un ennemi avant de généraliser. Doit rester compatible avec la texture lunaire procédurale. |
+| **Lumières des armes** | **Décidé** | Matériaux émissifs + **bloom** (`WorldEnvironment` → Glow) ; projectiles émissifs, petite `OmniLight3D` courte durée sur le flash et les impacts. Les textures `*_Emissive.png` du robot existent déjà. |
+| **Ennemis aliens** | **Décidé** | Formes organiques (contraste avec le robot mécanique), une couleur d'identification par type, points faibles lumineux. |
+| Lune | Existant | Cratères en relief, impacts noircis, poussière (`assets/planet/source/lune.py`). |
+
+Palette proposée : lune grise et froide, joueur et armes en orange / cyan chaud,
+aliens dans des teintes saturées (vert acide, violet, magenta) pour ressortir sur le gris.
+
+Performance : beaucoup d'ennemis et de projectiles → particules GPU, pool de
+projectiles, peu de lumières dynamiques simultanées (les flashs vivent 1–3 frames).
+
+---
+
+## 10. Architecture technique
+
+**Moteur** : Godot 4.7, rendu Forward+, physique Jolt. Langage : GDScript.
+
+### Arborescence
+
+```
+scenes/   main.tscn (niveau), player.tscn, bullet.tscn, decor.tscn, robot/…
+scripts/  un script par rôle (planet_walker, player, enemy, bullet, robot_body, crosshair)
+assets/   <famille>/source/ (fichiers .blend et scripts Blender, ignorés par Godot via .gdignore)
+          <famille>/*.glb|gltf, textures/, materials/
+docs/     ce document
+```
+
+### Briques à créer — **Proposé**
+
+| Brique | Rôle |
+|---|---|
+| `Health` (nœud composant) | `max_hp`, `hp`, `take_damage(amount, source)`, signaux `damaged`, `died`. Utilisé par le joueur, les ennemis, les objectifs et les structures. |
+| `Hurtbox` (`Area3D`) | Reçoit les projectiles et les attaques, relaie vers `Health`. |
+| `enemy_base.gd` + `EnemyData` | Base commune des 4 types d'ennemis (§5). |
+| `WaveManager` | Lit les `WaveData`, fait apparaître les ennemis, signale le début et la fin des vagues. |
+| `GameState` (autoload) | Score, vague courante, état des objectifs, victoire ou défaite. |
+| `Events` (autoload, bus de signaux) | `enemy_killed`, `objective_damaged`… pour découpler le HUD et les effets. |
+| `Ability` | Base des pouvoirs (§4). |
+| `ProjectilePool` | Réutilise les balles au lieu de faire `instantiate()` / `queue_free()` en continu. |
+
+### Groupes
+
+`planets` (existant), `players`, `enemies`, `objectives`, `enemy_structures`, `spawn_points`.
+
+### Couches de collision — **Proposé** (à poser dans les paramètres du projet)
+
+| # | Nom | Exemple |
+|---|---|---|
+| 1 | monde | lune, rochers, montagnes, structures du décor |
+| 2 | joueur | |
+| 3 | ennemis | |
+| 4 | projectiles_joueur | touchent : monde, ennemis, structures ennemies |
+| 5 | projectiles_ennemis | touchent : monde, joueur, objectifs |
+| 6 | objectifs | |
+| 7 | structures_ennemies | |
+| 8 | zones | auras de buff, zones AOE, trace brûlante |
+
+---
+
+## 11. Pipeline des assets 3D
+
+- **Blender 5.3** (piloté par Claude via l'outil Blender). Les modèles procéduraux sont
+  générés par des **scripts Python versionnés** (`lune.py`, `props.py`,
+  `export_parts.py`) : on modifie le script puis on régénère, on ne retouche pas l'export
+  à la main.
+- Export : `.glb` (props, lune) ou `.gltf` (pièces du robot). Origine **au sol**, +Y en
+  haut dans Godot, mètres.
+- Collision : suffixe de nom `-convcol` (convexe) ou `-col` (concave) → Godot génère le
+  `StaticBody3D` à l'import.
+- Pièces du robot : origine = point d'attache du socket ; les armes contiennent un objet
+  ou marqueur `Muzzle`.
+- Matériaux : PBR (base color, normal OpenGL, roughness, AO, emissive) aujourd'hui ;
+  à adapter si le cel shading est adopté.
+- Nommage des fichiers en français, en minuscules avec `_` (`tour_antenne.glb`).
+
+---
+
+## 12. Conventions de code (observées dans le projet)
+
+- Commentaires et noms d'exports **en français**, doc avec `##` au-dessus des `@export`.
+- Tout paramètre de réglage est un `@export` (avec `@export_group`) pour ajuster dans
+  l'éditeur, unités indiquées en commentaire (m, m/s, degrés).
+- Les classes de base exposent des fonctions `_get_…()` que les enfants redéfinissent
+  (motif de `PlanetWalker`).
+- Messages de commit en français, courts, qui décrivent l'effet visible.
+
+---
+
+## 13. Questions ouvertes (à trancher avec l'équipe)
+
+1. ~~Défaite si le joueur meurt ?~~ **Décidé** : oui, la mort du joueur termine la partie.
+2. Boss : toutes les N vagues ou un boss final ? Combien ?
+3. Cel shading : oui / non (faire un test visuel d'abord).
+4. Personnalisation : entre les vagues, avant la partie seulement, ou par ramassage d'objets ?
+5. Les pouvoirs consomment-ils une jauge d'énergie commune ou ont-ils chacun leur recharge ?
+6. Multijoueur : coop seulement ? Nombre de joueurs ?
+7. ~~Les ennemis tirent-ils des balles qui suivent la courbure ?~~ **Décidé** : oui.
+
+---
+
+## 14. Feuille de route proposée
+
+1. **Combat de base** : `Health` / `Hurtbox`, dégâts des balles, mort de l'ennemi, HUD des PV.
+2. **Ennemi Mêlée** + `WaveManager` simple → première boucle jouable.
+3. **Objectifs** à protéger + conditions de victoire et de défaite.
+4. Ennemis **Tireur**, **Spray**, **AOE**.
+5. **Pouvoirs** (bouclier, trace brûlante, sprint amélioré).
+6. **Structures ennemies** de buff.
+7. **Game feel** (§3) en continu, à chaque étape.
+8. Personnalisation avec effets de gameplay (`PartData`).
+9. Direction visuelle (test cel shading, bloom, modèles aliens).
+10. Boss.
+11. Multijoueur.
+
+Suivi au quotidien : page « Prochaines tâches »
+(https://claude.ai/artifact/SiSWn4NdNRhdpqpLRZMQn6).
