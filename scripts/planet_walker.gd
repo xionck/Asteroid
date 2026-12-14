@@ -86,6 +86,12 @@ func _get_speed_multiplier() -> float:
 	return 1.0
 
 
+## Gravité à appliquer ce frame (m/s²). Par défaut `gravity_strength` ; le
+## joueur l'augmente quand il va vite (sprint), pour rester près du sol.
+func _get_gravity() -> float:
+	return gravity_strength
+
+
 ## Vitesse verticale à ajouter ce frame (ex. un saut). 0 = rien.
 func _get_jump_speed() -> float:
 	return 0.0
@@ -134,7 +140,7 @@ func _physics_process(delta: float) -> void:
 		var jump := _get_jump_speed()
 		if jump > 0.0:
 			vertical_speed = jump
-	vertical_speed -= gravity_strength * delta
+	vertical_speed -= _get_gravity() * delta
 
 	# 6) Inertie : la vitesse horizontale ne saute pas à la valeur voulue, elle
 	#    s'en rapproche à chaque frame (accélération / freinage). Elle est gardée

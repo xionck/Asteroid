@@ -19,6 +19,14 @@ const BULLET_SCRIPT := preload("res://scripts/bullet.gd")
 @export var jump_speed := 10.0
 @export var sprint_multiplier := 5.0     ## vitesse de marche × ça pendant le sprint
 @export var sprint_duration := 0.3       ## durée d'un sprint par appui (s)
+## Gravité en plus quand on va plus vite que la marche (m/s², à pleine vitesse de
+## sprint ; proportionnelle à l'excès de vitesse). Elle garde le robot près du
+## sol : plus grand = décolle moins haut sur les rebords.
+@export var sprint_extra_gravity := 20.0
+## Part de la courbure de la lune compensée à grande vitesse (1 = toute). Au-delà
+## d'environ 28 m/s, la gravité normale ne suffit plus à suivre la courbure :
+## sans compensation, le robot s'envole comme s'il était en orbite.
+@export_range(0.0, 1.5) var sprint_curvature_compensation := 1.0
 @export var mouse_sensitivity := 0.003   ## radians par pixel de souris
 
 @export_group("Tir")
@@ -58,16 +66,16 @@ const BULLET_SCRIPT := preload("res://scripts/bullet.gd")
 ## La caméra est reliée au joueur par un "élastique" : raideur (plus grand =
 ## suit de plus près) en marche normale et pendant le sprint.
 @export var camera_stiffness := 30.0
-@export var camera_sprint_stiffness := 4.5
+@export var camera_sprint_stiffness := 2.0
 ## Amortissement de l'élastique (1 = aucun rebond, plus petit = rebondit).
 @export_range(0.1, 1.5) var camera_damping := 0.55
 ## Vitesse de passage à la raideur souple, au début du sprint (la caméra se détache).
-@export var camera_blend_speed := 1.5
+@export var camera_blend_speed := 6.0
 ## Vitesse de retour à la raideur normale, à la fin du sprint (la caméra se
 ## recolle derrière le joueur). Plus grand = retour plus rapide.
 @export var camera_return_blend_speed := 8.0
 ## Retard maximal de la caméra (m) : au-delà, l'élastique ne s'étire plus.
-@export var camera_max_lag := 7.0
+@export var camera_max_lag := 15.0
 
 var _mouse_turn := 0.0      # rotation accumulée par la souris depuis le dernier frame
 var _main_cooldown := 0.0
@@ -121,6 +129,21 @@ func _get_turn_angle(_delta: float) -> float:
 	var angle := _mouse_turn
 	_mouse_turn = 0.0
 	return angle
+
+
+## Gravité renforcée à grande vitesse (sprint et freinage qui suit) : on
+## compense la courbure de la lune (vitesse² / rayon, au-delà de la marche) et on
+## ajoute `sprint_extra_gravity`, proportionnelle à l'excès de vitesse. À la
+## vitesse de marche, rien ne change.
+func _get_gravity() -> float:
+	var up := get_up()
+	var speed := (velocity - up * velocity.dot(up)).length()
+	if speed <= move_speed:
+		return gravity_strength
+	var r := global_position.distance_to(planet.global_position)
+	var curvature := (speed * speed - move_speed * move_speed) / r * sprint_curvature_compensation
+	var excess := clampf((speed - move_speed) / (move_speed * maxf(sprint_multiplier - 1.0, 0.01)), 0.0, 1.0)
+	return gravity_strength + curvature + sprint_extra_gravity * excess
 
 
 func _get_speed_multiplier() -> float:
@@ -283,7 +306,8 @@ func _update_camera(delta: float) -> void:
 		_cam_pos = target.origin
 		_cam_vel = Vector3.ZERO
 	var horizontal := velocity - get_up() * velocity.dot(get_up())
-	var sprinting := _get_speed_multiplier() > 1.0 and horizontal.length() > move_speed * 1.05
+	# Souple tant qu'on va plus vite que la marche : pendant le sprint et le freinage qui suit.
+	var sprinting := horizontal.length() > move_speed * 1.05
 	var wanted := camera_sprint_stiffness if sprinting else camera_stiffness
 	var blend := camera_return_blend_speed if wanted > _cam_stiffness else camera_blend_speed
 	_cam_stiffness = lerpf(_cam_stiffness, wanted, 1.0 - exp(-blend * delta))
