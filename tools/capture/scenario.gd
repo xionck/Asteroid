@@ -134,7 +134,8 @@ func _finish() -> void:
 	get_tree().quit()
 
 
-## Rotation de ce frame pour faire face à l'ennemi le plus proche (180 °/s max).
+## Rotation de ce frame pour viser l'ennemi le plus proche (180 °/s max), en
+## anticipant : on vise où il sera à l'arrivée de la balle (×1,3, voir mesure_tir.gd).
 func _turn_to_enemy(delta: float) -> float:
 	var up: Vector3 = _player.get_up()
 	var best: Node3D = null
@@ -146,7 +147,11 @@ func _turn_to_enemy(delta: float) -> float:
 		return 0.0
 	var fwd: Vector3 = -_player.global_basis.z
 	fwd = (fwd - up * fwd.dot(up)).normalized()
-	var to: Vector3 = best.global_position - _player.global_position
+	var target: Vector3 = best.global_position
+	for k in 2:
+		var t: float = _player.global_position.distance_to(target) / _player.bullet_speed
+		target = best.global_position + best.velocity * t * 1.3
+	var to: Vector3 = target - _player.global_position
 	to = (to - up * to.dot(up)).normalized()
 	var err := atan2(up.dot(fwd.cross(to)), fwd.dot(to))
 	var m := deg_to_rad(180.0) * delta

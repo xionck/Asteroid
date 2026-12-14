@@ -168,6 +168,20 @@ leur rayon** tant qu'ils ne sont pas détruits.
   dispersion, nombre de projectiles, type de projectile) pour que changer d'arme ne
   demande que de remplacer la pièce.
 - Visuel : canons et projectiles **émissifs** (voir §9), flash au canon.
+- **Décidé** — toucher une cible qui bouge : c'est au joueur d'**anticiper** (pas
+  d'aide à la visée), et les balles sont **plus larges pour toucher** que pour
+  le décor. Chaque balle a une zone de touche (`bullet_hit_radius` 0,6 m, contre
+  0,13 m de balle visible) qui ne voit que les Hurtbox : elle ne s'écrase pas
+  plus tôt sur le sol ou les rochers. La vitesse des ennemis sera variable
+  (selon le type, §5). Mesure (`tools/tests/mesure_tir.tscn`, ennemi à 8 m/s
+  entre 20 et 35 m, balles à 30 m/s) : 0 % de touches sans anticipation ; en
+  anticipant, 33 % avec la balle visible, 66 % à 0,6 m, 83 % à 0,8 m.
+- **Convergence** (existe, `player.gd` `_converge_direction()`) : le viseur est
+  tracé depuis l'axe du robot et les balles des deux bras convergent sur le point
+  visé. **Envisagé** : s'en servir pour la **portée des armes** — chaque arme
+  aurait une distance de convergence (dans `WeaponData`) : en deçà et au-delà,
+  les balles s'écartent du viseur, ce qui donne à chaque arme une distance
+  efficace (courte pour un fusil à pompe, longue pour un fusil de précision).
 
 ---
 

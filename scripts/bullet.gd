@@ -16,12 +16,36 @@ var climb_speed := 0.0  ## vitesse de montée (+) ou de descente (-) (m/s) : hau
 @export var lifetime := 2.0
 @export var damage := 1.0  ## dégâts infligés à la Hurtbox touchée
 
+## Rayon de touche contre les cibles (m, dans le monde), plus large que la balle
+## visible : la balle reste fine contre le décor mais touche une cible qu'elle
+## frôle. 0 = taille visible de la balle. Réglé par le tireur.
+var hit_radius := 0.0
+
 var _spent := false  # déjà touché quelque chose (évite de toucher deux fois le même frame)
 
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
 	area_entered.connect(_on_area_entered)
+	if hit_radius > 0.0:
+		_add_hit_zone()
+
+
+## Zone de touche élargie : ne voit que les Hurtbox (pas le monde), pour ne pas
+## s'écraser plus tôt sur le sol ou les rochers.
+func _add_hit_zone() -> void:
+	var zone := Area3D.new()
+	zone.name = "ZoneTouche"
+	zone.collision_layer = 0
+	zone.collision_mask = collision_mask & ~CollisionLayers.MONDE
+	zone.monitorable = false
+	var shape := CollisionShape3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = hit_radius / maxf(global_basis.get_scale().x, 0.001)  # la balle est mise à l'échelle
+	shape.shape = sphere
+	zone.add_child(shape)
+	zone.area_entered.connect(_on_area_entered)
+	add_child(zone)
 
 
 func _physics_process(delta: float) -> void:

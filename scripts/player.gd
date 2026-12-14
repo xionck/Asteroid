@@ -31,6 +31,9 @@ const BULLET_SCRIPT := preload("res://scripts/bullet.gd")
 
 @export_group("Tir")
 @export var bullet_size_ratio := 0.15    ## taille de la balle / taille du joueur (0.15 = 15 %)
+## Rayon de touche des balles contre les cibles (m) : plus large que la balle
+## visible, pour toucher un ennemi qu'on a bien anticipé sans être parfait.
+@export var bullet_hit_radius := 0.6
 @export var bullet_speed := 30.0         ## m/s
 @export var main_fire_delay := 0.15      ## secondes entre deux balles (tir principal)
 @export var secondary_fire_delay := 0.6  ## secondes entre deux éventails (tir secondaire)
@@ -246,6 +249,7 @@ func _shoot(angle: float, weapon_slot: String, damage: float) -> void:
 	bullet.shooter = self
 	bullet.damage = damage
 	bullet.scale = Vector3.ONE * diameter  # la scène bullet.tscn fait 1 m de diamètre
+	bullet.hit_radius = bullet_hit_radius
 	# On ajoute la balle à la scène (pas au joueur, sinon elle suivrait ses mouvements).
 	get_parent().add_child(bullet)
 	bullet.global_position = start  # part du bout du canon

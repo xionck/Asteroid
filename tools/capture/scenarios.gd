@@ -10,7 +10,7 @@ extends RefCounted
 ##   "appui" / "relache" : action d'entrée (voir project.godot, section input)
 ##   "rotation"          : vitesse de rotation du robot (°/s, + = à gauche), 0 = arrêt
 ##   "regard"            : regard haut / bas de la caméra (°, + = vers le haut)
-##   "viser"             : true = se tourne vers l'ennemi le plus proche (180 °/s max)
+##   "viser"             : true = vise l'ennemi le plus proche en anticipant sa marche
 ##
 ## Pour tester une nouvelle feature : ajouter un scénario ici, puis
 ##   bash tools/protocole.sh capture <nom>
@@ -37,7 +37,7 @@ const SCENARIOS := {
 		"photos": [0.9, 1.2, 1.5, 1.8, 2.2, 2.8],
 	},
 	"combat": {
-		"description": "Le joueur se tourne vers l'ennemi le plus proche et tire en continu.",
+		"description": "Le joueur vise l'ennemi le plus proche en anticipant sa marche et tire en continu.",
 		"duree": 4.2,
 		"etapes": [
 			[0.1, "viser", true],

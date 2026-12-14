@@ -74,6 +74,9 @@ mesures() {
 	log="$OUT/logs/mesure_envol.txt"
 	timeout 280 "$GODOT" --headless --path . --quit-after 6000 res://tools/tests/mesure_envol.tscn > "$log" 2>&1
 	grep -iE "pire|max|bilan" "$log" | tail -3 | sed 's/^/- envol : /' | tee -a "$RAPPORT"
+	log="$OUT/logs/mesure_tir.txt"
+	timeout 280 "$GODOT" --headless --path . res://tools/tests/mesure_tir.tscn > "$log" 2>&1
+	grep "^rayon" "$log" | sed 's/^/- tir : /' | tee -a "$RAPPORT"
 	ligne ""
 }
 
