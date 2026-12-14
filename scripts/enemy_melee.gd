@@ -8,7 +8,9 @@ extends EnemyBase
 ##   partie (`telegraph_track_ratio`), puis sa direction est figée.
 ## - CHARGE : bond en ligne droite (direction figée) à `charge_speed` ; s'il
 ##   arrive au contact de la cible, il frappe une fois (`data.damage`).
-## - RECUPERE : immobile `recover_time` s après la charge (touchée ou ratée),
+## - RECUPERE : `recover_time` s sans marcher ni attaquer après la charge
+##   (touchée ou ratée) ; il s'écarte seulement d'un joueur trop proche
+##   (`recover_clear_distance`) pour ne pas rester collé au robot. C'est
 ##   le moment de le punir.
 ## Entre deux attaques, au moins `data.attack_cooldown` s (depuis le début de la
 ## charge) : en attendant, il recule jusqu'à `retreat_distance` m de sa cible (ou y
@@ -20,6 +22,11 @@ enum State { CHERCHE_CIBLE, APPROCHE, ANNONCE, CHARGE, RECUPERE }
 @export var telegraph_time := 0.5   ## durée de l'annonce avant la charge (s)
 ## Immobilité après la charge, touchée ou ratée (s) : le moment de le punir.
 @export var recover_time := 3.0
+## Pendant cette immobilité, il s'écarte d'un joueur trop proche (posé contre
+## ou sur le robot) jusqu'à cette distance à plat (m), sans se retourner…
+@export var recover_clear_distance := 3.5
+## …à cette vitesse (m/s).
+@export var recover_clear_speed := 5.0
 ## Part de l'annonce pendant laquelle il suit encore la cible des yeux ; ensuite
 ## sa direction est figée : un pas de côté à ce moment fait rater la charge.
 @export_range(0.0, 1.0) var telegraph_track_ratio := 0.5
@@ -218,6 +225,8 @@ func _get_move_input() -> Vector2:
 			return Vector2(0.0, 1.0)
 		State.CHARGE:
 			return Vector2(0.0, 1.0)
+		State.RECUPERE:
+			return _clear_input()
 	return Vector2.ZERO
 
 
@@ -287,3 +296,29 @@ func _update_ghost(on: bool) -> void:
 
 func is_ghost() -> bool:
 	return _ghost
+
+
+## Pendant la récupération : s'écarter du joueur le plus proche s'il est à
+## moins de recover_clear_distance m (à plat), pour ne pas rester collé au
+## robot ni lui boucher la vue. Renvoie l'entrée de déplacement (repère local).
+func _clear_input() -> Vector2:
+	var up := get_up()
+	var away := Vector3.ZERO
+	var best := recover_clear_distance
+	for p in get_tree().get_nodes_in_group("players"):
+		var to_me: Vector3 = global_position - (p as Node3D).global_position
+		to_me -= up * to_me.dot(up)
+		var d := to_me.length()
+		if d < best:
+			best = d
+			away = to_me
+	if best >= recover_clear_distance:
+		return Vector2.ZERO
+	var fwd := -global_basis.z
+	fwd = (fwd - up * fwd.dot(up)).normalized()
+	if away.length_squared() < 0.01:
+		away = -fwd  # pile dessus : on recule
+	away = away.normalized()
+	var right := fwd.cross(up)
+	return Vector2(away.dot(right) * recover_clear_speed / maxf(strafe_speed, 0.01),
+			away.dot(fwd) * recover_clear_speed / maxf(move_speed, 0.01))

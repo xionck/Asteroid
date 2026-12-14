@@ -181,14 +181,14 @@ Forme provisoire : corps vert acide aplati et deux pinces violettes (primitives 
 | Approche | Court vers sa cible (objectif ou joueur, voir §2 Ciblage) ; bloqué par un rocher ou un bâtiment, il longe l'obstacle du côté de sa cible jusqu'à ce que le chemin soit libre sur 6 m | 10 m/s ±10 % par ennemi, rotation 3 rad/s |
 | Annonce (télégraphe) | À 8 m, s'arrête, gonfle (×1,2) et clignote en blanc ; vise le joueur pendant la première moitié, puis sa direction se fige | 0,5 s |
 | Charge | Bond en ligne droite ; frappe une fois au contact (centres à moins de 1,8 m) | 20 m/s, 0,6 s max, 10 dégâts |
-| Récupère | Immobile après la charge, touchée ou ratée : le moment de le punir | 3 s (`recover_time`) |
+| Récupère | Après la charge, touchée ou ratée : ne marche ni n'attaque, le moment de le punir. Il s'écarte seulement d'un joueur trop proche (sans se retourner), pour ne pas rester collé au robot ni lui boucher la vue | 3 s (`recover_time`) ; écart jusqu'à 3,5 m à plat (`recover_clear_distance`) à 5 m/s |
 | Entre deux attaques | Au moins 6 s depuis le début de la charge. Après les 3 s d'immobilité, il recule (face à sa cible, à mi-vitesse) jusqu'à 7 m, puis attend à moins de 8 m. **Passage libre** : de la fin de sa charge jusqu'à ce qu'il puisse réattaquer, les autres ennemis le traversent (il ne bloque plus ceux qui ont une attaque prête) ; le joueur, les murs et les balles le touchent toujours | 6 s (`attack_cooldown`), recul 7 m (`retreat_distance`) à 50 % (`retreat_speed_ratio`) |
 
 PV 3 (3 balles du tir principal). Esquive : un pas de côté pendant la seconde
 moitié de l'annonce (vérifié par `test_vagues`).
 
-À revoir (vu dans les captures) : à plusieurs, ils s'empilent encore sur le robot
-pendant leurs 3 s d'immobilité et bouchent la vue. Ceux qui ont une attaque prête se
+À revoir (vu dans les captures) : juste avant de frapper, plusieurs Mêlée peuvent
+encore se suivre en file devant le robot. Ceux qui ont une attaque prête se
 bloquent toujours entre eux (pas encore de répulsion).
 
 La cible errante `enemy.tscn` (`enemy.gd`) ne fait plus partie du jeu : elle sert
