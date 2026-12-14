@@ -33,6 +33,8 @@ func _ready() -> void:
 		peak = maxf(peak, _speed(p))
 	var dur := sprint_frames / hz
 	print("marche %.1f m/s, pointe pendant le sprint %.1f m/s (visée %.1f)" % [walk, peak, p.move_speed * p.sprint_multiplier])
+	var target: float = p.move_speed * p.sprint_multiplier
+	_check(peak >= target * 0.95, "élan immédiat : la pointe atteint la vitesse de sprint")
 	_check(absf(dur - p.sprint_duration) < 2.0 / hz, "le sprint dure %.2f s (attendu %.2f s)" % [dur, p.sprint_duration])
 	_check(p._get_speed_multiplier() == 1.0, "touche gardée enfoncée : plus de sprint après la durée")
 

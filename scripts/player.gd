@@ -130,13 +130,39 @@ func _get_speed_multiplier() -> float:
 ## Le sprint est un élan court : un appui donne `sprint_duration` secondes de
 ## sprint, même si on garde la touche enfoncée. Il faut relâcher puis
 ## réappuyer pour en relancer un. Relâcher la touche coupe le sprint.
+## L'élan est immédiat : au début du sprint, la vitesse saute à la vitesse de
+## sprint dans la direction demandée (pas d'accélération progressive). À la
+## fin, le freinage normal (`deceleration`) ramène à la vitesse de marche.
 func _update_sprint(delta: float) -> void:
 	if Input.is_action_just_pressed("sprint"):
 		_sprint_left = sprint_duration
+		_sprint_burst()
 	elif Input.is_action_pressed("sprint"):
 		_sprint_left = maxf(_sprint_left - delta, 0.0)
 	else:
 		_sprint_left = 0.0
+
+
+## Met tout de suite la vitesse au sol à la vitesse de sprint, dans la direction
+## des touches de déplacement (rien si aucune n'est enfoncée). Ne ralentit
+## jamais : si on va déjà plus vite dans un sens, on garde cette vitesse.
+func _sprint_burst() -> void:
+	var input := _get_move_input()
+	if input == Vector2.ZERO or planet == null:
+		return
+	var up := get_up()
+	var forward := -global_basis.z
+	forward = (forward - up * forward.dot(up)).normalized()
+	var right := forward.cross(up)
+	var fwd := velocity.dot(forward)
+	var side := velocity.dot(right)
+	var want_fwd := input.y * move_speed * sprint_multiplier
+	var want_side := input.x * strafe_speed * sprint_multiplier
+	if absf(want_fwd) > absf(fwd) or signf(want_fwd) != signf(fwd):
+		fwd = want_fwd if input.y != 0.0 else fwd
+	if absf(want_side) > absf(side) or signf(want_side) != signf(side):
+		side = want_side if input.x != 0.0 else side
+	velocity = forward * fwd + right * side + up * velocity.dot(up)
 
 
 func _get_jump_speed() -> float:
