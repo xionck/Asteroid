@@ -176,6 +176,44 @@ leur rayon** tant qu'ils ne sont pas détruits.
   (selon le type, §5). Mesure (`tools/tests/mesure_tir.tscn`, ennemi à 8 m/s
   entre 20 et 35 m, balles à 30 m/s) : 0 % de touches sans anticipation ; en
   anticipant, 33 % avec la balle visible, 66 % à 0,6 m, 83 % à 0,8 m.
+
+#### Réglages de la difficulté d'anticipation — **Proposé** (à ajuster en jouant)
+
+**Ce qu'il faut anticiper.** Avance à donner sur la cible = vitesse de l'ennemi
+× distance ÷ vitesse des balles. Par exemple, à 25 m, un ennemi à 8 m/s avec des
+balles à 30 m/s demande de viser 6,7 m devant lui.
+
+**La marge d'erreur.** Le joueur a droit à une erreur égale à la largeur de
+touche, soit `bullet_hit_radius` + le rayon de la Hurtbox de l'ennemi (0,6 m
+aujourd'hui). Divisée par la vitesse de l'ennemi, elle donne l'erreur de timing
+permise.
+
+Valeurs pour un ennemi à 8 m/s, Hurtbox de 0,6 m :
+
+| `bullet_hit_radius` | Largeur de touche | Erreur permise (à 8 m/s) | Touches en anticipant (mesure) | Ressenti visé |
+|---|---|---|---|---|
+| 0 (balle visible, 0,13 m) | 0,73 m | 0,09 s | 33 % | Exigeant : précision réelle |
+| 0,4 m | 1,0 m | 0,125 s | 55 % | Difficile |
+| **0,6 m (actuel)** | 1,2 m | 0,15 s | 66 % | Normal : anticiper suffit |
+| 0,8 m | 1,4 m | 0,175 s | 83 % | Facile |
+| 1,0 m | 1,6 m | 0,2 s | — | Très facile (risque : toucher sans viser) |
+
+**Les autres réglages qui changent la difficulté**
+
+| Réglage | Où | Effet |
+|---|---|---|
+| `bullet_hit_radius` | `player.gd` (plus tard `WeaponData`, par arme) | Marge d'erreur : le réglage principal |
+| `bullet_speed` (30 m/s) | `player.gd` | Plus rapide = moins d'avance à donner (×2 vitesse = ½ avance), mais le tir courbe se voit moins |
+| Vitesse de l'ennemi (`move_speed`, 8 m/s) | `EnemyData` (§5), variable selon le type | Plus rapide = plus d'avance et moins de marge de temps |
+| Rayon de la Hurtbox de l'ennemi (0,6 m) | `enemy.tscn` (plus tard par type) | Cibles grosses (Tank) faciles, petites (Kamikaze) difficiles |
+| `bullet_size_ratio` (0,15) | `player.gd` | Taille visible seulement : ne change pas la touche |
+
+**Comment ajuster**
+1. Changer la valeur dans `player.gd`, ou dans l'inspecteur sur le joueur.
+2. Lancer `bash tools/protocole.sh mesures`. La ligne « tir » donne le % de
+   touches en anticipant et droit sur l'ennemi.
+3. Garder 0 % droit sur l'ennemi, pour que l'anticipation reste nécessaire.
+   Viser entre 50 et 80 % de touches en anticipant.
 - **Convergence** (existe, `player.gd` `_converge_direction()`) : le viseur est
   tracé depuis l'axe du robot et les balles des deux bras convergent sur le point
   visé. **Envisagé** : s'en servir pour la **portée des armes** — chaque arme
