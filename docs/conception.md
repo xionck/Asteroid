@@ -345,5 +345,5 @@ docs/     ce document
 10. Boss.
 11. Multijoueur.
 
-Suivi au quotidien : page « Prochaines tâches »
-(https://claude.ai/artifact/SiSWn4NdNRhdpqpLRZMQn6).
+Suivi au quotidien : Google Sheet « GA_tasks »
+(https://docs.google.com/spreadsheets/d/1siwtjNvCatW-xlVhkPBaSpHQqSB56tXyaj6ygAOkSGo).
