@@ -77,21 +77,59 @@ func _ready() -> void:
 	var moved := 0.0
 	var next_annonce := -1.0
 	var t2 := hit_t
+	var ghost_recup := true
+	var max_back := 0.0
+	var ghost_at_annonce := true
 	for i in int(hz * 9):
 		await get_tree().physics_frame
 		t2 += 1.0 / hz
 		if m1.state == m1.State.RECUPERE:
 			recup += 1.0 / hz
 			moved = maxf(moved, m1.global_position.distance_to(pos0))
+			ghost_recup = ghost_recup and m1.is_ghost()
+		else:
+			max_back = maxf(max_back, m1.global_position.distance_to(player.global_position))
 		if m1.state == m1.State.ANNONCE:
 			next_annonce = t2
+			ghost_at_annonce = m1.is_ghost()
 			break
 	_check(absf(recup - m1.recover_time) < 0.1 and moved < 0.3,
 		"après la frappe, il reste immobile %.1f s (bouge de %.2f m)" % [recup, moved])
 	_check(next_annonce < 0.0 or next_annonce - charge_t >= 6.0 - 0.7,
 		"il ne réattaque pas avant 6 s (nouvelle annonce %.1f s après la frappe)" % (next_annonce - charge_t))
 	_check(next_annonce > 0.0, "il réattaque ensuite")
+	_check(ghost_recup, "après la frappe, les autres ennemis le traversent")
+	_check(max_back >= m1.retreat_distance - 0.5,
+		"après les 3 s, il recule jusqu'à %.1f m du joueur avant de réattaquer" % max_back)
+	_check(not ghost_at_annonce, "attaque prête : il bloque de nouveau les autres")
 	m1.queue_free()
+
+	# --- Passage libre : un Mêlée qui récupère, posé sur le chemin d'un autre ---
+	for ghost in [false, true]:
+		await _frames(5)
+		var blocker := _spawn_ahead(main, player, 13.0)
+		var runner := _spawn_ahead(main, player, 25.0)
+		await _frames(1)
+		blocker._set_state(blocker.State.RECUPERE)
+		blocker.recover_time = 30.0  # reste planté là pendant le test
+		blocker._cooldown_left = 60.0 if ghost else 0.0
+		var bumped := false
+		var reached := false
+		for i in int(hz * 4):
+			await get_tree().physics_frame
+			for k in runner.get_slide_collision_count():
+				if runner.get_slide_collision(k).get_collider() == blocker:
+					bumped = true
+			if runner.state == runner.State.ANNONCE:
+				reached = true
+				break
+		if ghost:
+			_check(not bumped and reached,
+				"un Mêlée qui récupère ne bloque pas les autres : traversé, l'autre arrive à portée")
+		else:
+			_check(bumped, "(témoin) avec une attaque prête, il bloque bien les autres")
+		blocker.queue_free()
+		runner.queue_free()
 
 	# --- Esquive : on se décale de 4 m pendant l'annonce, la charge rate ---
 	await _frames(5)
