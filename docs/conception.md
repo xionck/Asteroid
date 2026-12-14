@@ -116,7 +116,10 @@ Victoire : survivre à la dernière vague / tuer le boss.
 | Balles qui suivent la courbure | `scripts/bullet.gd` | `speed` 30, `lifetime` 2 |
 
 Commandes : ZQSD / WASD (touches physiques), Espace saut, Shift sprint, clic gauche/droit
-tir, souris pour tourner et viser.
+tir, souris pour tourner et viser. Souris **libre au lancement** (on garde la main sur
+l'éditeur Godot) : un clic dans la fenêtre du jeu la capture (ce clic ne tire pas),
+Échap ou la perte du focus la rend ; un message « Clic dans la fenêtre pour jouer »
+s'affiche tant qu'elle est libre.
 
 ### Cible : « juteux » — **Proposé**
 

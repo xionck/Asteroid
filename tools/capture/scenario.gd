@@ -47,6 +47,7 @@ func _ready() -> void:
 		_main.get_node("WaveManager").autostart = true
 	add_child(_main)
 	_player = _main.get_node("Player")
+	_player.get_node("HUD/Souris").visible = false  # (message « Clic pour jouer »)
 	var layer := CanvasLayer.new()
 	layer.layer = 100
 	add_child(layer)
