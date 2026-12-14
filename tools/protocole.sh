@@ -102,13 +102,36 @@ capture() {
 	ligne ""
 }
 
+# Les captures ouvrent une vraie fenêtre : sans précaution, elle passe au
+# premier plan et vole le clavier au logiciel en cours. Pendant les captures,
+# un override.cfg (lu par Godot au lancement, à côté de project.godot) rend la
+# fenêtre impossible à activer (window/size/no_focus) ; il est retiré à la fin,
+# même si le script est interrompu. Un override.cfg déjà présent n'est pas touché.
+OVERRIDE=override.cfg
+OVERRIDE_POSE=0
+poser_override() {
+	if [ -e "$OVERRIDE" ]; then
+		echo "(un $OVERRIDE existe déjà : la fenêtre des captures pourra prendre le focus)"
+		return
+	fi
+	printf '; Créé par tools/protocole.sh pendant les captures, retiré à la fin.\n[display]\n\nwindow/size/no_focus=true\n' > "$OVERRIDE"
+	OVERRIDE_POSE=1
+	trap retirer_override EXIT
+}
+retirer_override() {
+	[ $OVERRIDE_POSE -eq 1 ] && rm -f "$OVERRIDE"
+	OVERRIDE_POSE=0
+}
+
 captures() {
 	ligne "## Captures"
 	local noms=("$@")
 	if [ ${#noms[@]} -eq 0 ]; then
 		mapfile -t noms < <(grep -oE '^	"[a-z_]+": \{' tools/capture/scenarios.gd | grep -oE '[a-z_]+')
 	fi
+	poser_override
 	for n in "${noms[@]}"; do capture "$n"; done
+	retirer_override
 }
 
 entete

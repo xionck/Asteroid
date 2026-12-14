@@ -46,6 +46,9 @@ func _ready() -> void:
 	if _sc.get("vagues", false):
 		_main.get_node("WaveManager").autostart = true
 	add_child(_main)
+	# La fenêtre des captures n'a pas le focus (override.cfg du protocole) : on ne
+	# capture pas la souris, pour ne jamais la prendre à l'utilisateur.
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_player = _main.get_node("Player")
 	var layer := CanvasLayer.new()
 	layer.layer = 100

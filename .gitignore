@@ -13,3 +13,6 @@ Thumbs.db
 
 # Rapports du protocole de test
 rapports/
+
+# Réglages temporaires des captures (tools/protocole.sh)
+override.cfg

@@ -54,6 +54,13 @@ Code de sortie 0 = tout est bon. Résultats dans `rapports/` (non versionné) :
 
 - Les captures ouvrent une vraie fenêtre (rendu Vulkan) : il faut un écran
   allumé sur le PC. Les tests et mesures tournent sans fenêtre.
+- La fenêtre des captures s'affiche mais **ne prend pas le focus** : pendant les
+  captures, le protocole pose un `override.cfg` (`window/size/no_focus=true`) à côté
+  de `project.godot`, et le retire à la fin, même en cas d'interruption. On peut donc
+  continuer à taper dans un autre logiciel. Ce fichier est ignoré par git. Si un
+  `override.cfg` existe déjà, le protocole n'y touche pas. Pendant les captures
+  (~2 min), un jeu lancé depuis l'éditeur ne pourrait pas non plus prendre le focus.
+  Les scénarios ne capturent pas la souris.
 - `--fixed-fps 60` et une graine de hasard fixe (`seed(1)`) rendent les scénarios
   reproductibles : mêmes points d'apparition et mêmes vitesses d'ennemis à chaque fois.
 - Les planches ne remplacent pas une partie jouée : elles montrent des instants,
