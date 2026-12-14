@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://crw1q4xrtvvpq"]
 
 [ext_resource type="PackedScene" uid="uid://cxxlpqmu4chuj" path="res://scenes/player.tscn" id="1_player"]
-[ext_resource type="Script" uid="uid://bl37dsg28gurm" path="res://scripts/enemy.gd" id="2_enemy"]
+[ext_resource type="PackedScene" path="res://scenes/enemy.tscn" id="5_enemy"]
 [ext_resource type="PackedScene" uid="uid://c8kafykrbdb5d" path="res://assets/planet/lune.glb" id="3_lune"]
 [ext_resource type="PackedScene" path="res://scenes/decor.tscn" id="4_decor"]
 
@@ -10,21 +10,6 @@ background_mode = 1
 background_color = Color(0.02, 0.02, 0.06, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.35, 0.35, 0.45, 1)
-
-[sub_resource type="StandardMaterial3D" id="MatEnemy"]
-albedo_color = Color(1, 0.2, 0.2, 1)
-
-[sub_resource type="CapsuleMesh" id="MeshEnemy"]
-material = SubResource("MatEnemy")
-
-[sub_resource type="StandardMaterial3D" id="MatNose"]
-albedo_color = Color(1, 1, 0.3, 1)
-
-[sub_resource type="BoxMesh" id="MeshNose"]
-material = SubResource("MatNose")
-size = Vector3(0.3, 0.3, 0.6)
-
-[sub_resource type="CapsuleShape3D" id="ShapeCapsule"]
 
 [node name="Main" type="Node3D" unique_id=1500859863]
 
@@ -44,16 +29,11 @@ transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 0, 0, 0)
 [node name="Player" parent="." unique_id=599169873 instance=ExtResource("1_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 80.91049, 0)
 
-[node name="Enemy" type="CharacterBody3D" parent="." unique_id=1109352852]
+[node name="Enemy" parent="." unique_id=1109352852 instance=ExtResource("5_enemy")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 81.5, 0, 0)
-script = ExtResource("2_enemy")
 
-[node name="MeshInstance3D" type="MeshInstance3D" parent="Enemy" unique_id=694533371]
-mesh = SubResource("MeshEnemy")
+[node name="Enemy2" parent="." instance=ExtResource("5_enemy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 80, -15)
 
-[node name="Nose" type="MeshInstance3D" parent="Enemy" unique_id=1575993017]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, -0.6)
-mesh = SubResource("MeshNose")
-
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Enemy" unique_id=1138722638]
-shape = SubResource("ShapeCapsule")
+[node name="Enemy3" parent="." instance=ExtResource("5_enemy")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 80, -12)

@@ -1,8 +1,12 @@
 extends Area3D
 ## Une balle qui suit la courbure de la planète (elle en fait le tour
 ## à hauteur constante au lieu de partir tout droit dans l'espace).
-## Elle disparaît au bout de `lifetime` secondes ou quand elle touche
-## un objet (planète, ennemi...) autre que celui qui l'a tirée.
+## Elle disparaît au bout de `lifetime` secondes, quand elle touche le monde,
+## ou quand elle touche une Hurtbox (et lui inflige `damage`).
+##
+## Couches (bullet.tscn) : projectile du joueur, qui touche le monde, les
+## ennemis et les structures ennemies. Pour un projectile ennemi, le tireur
+## change collision_layer / collision_mask avant d'ajouter la balle.
 
 var planet: Node3D
 var shooter: Node3D
@@ -10,10 +14,14 @@ var direction := Vector3.FORWARD  ## direction de départ (tangente à la planè
 var speed := 30.0  ## vitesse le long de la surface (m/s)
 var climb_speed := 0.0  ## vitesse de montée (+) ou de descente (-) (m/s) : hauteur du tir
 @export var lifetime := 2.0
+@export var damage := 1.0  ## dégâts infligés à la Hurtbox touchée
+
+var _spent := false  # déjà touché quelque chose (évite de toucher deux fois le même frame)
 
 
 func _ready() -> void:
 	body_entered.connect(_on_body_entered)
+	area_entered.connect(_on_area_entered)
 
 
 func _physics_process(delta: float) -> void:
@@ -38,7 +46,23 @@ func _physics_process(delta: float) -> void:
 	direction = direction.rotated(axis, angle)
 
 
+## Un corps physique : seul le monde arrête la balle. Les corps des personnages
+## sont ignorés, c'est leur Hurtbox qui reçoit le coup.
 func _on_body_entered(body: Node3D) -> void:
-	if body == shooter:
+	if _spent or body == shooter:
 		return
+	if body is CollisionObject3D and not (body.collision_layer & CollisionLayers.MONDE):
+		return
+	_spent = true
+	queue_free()
+
+
+func _on_area_entered(area: Area3D) -> void:
+	if _spent or not (area is Hurtbox):
+		return
+	var hurtbox := area as Hurtbox
+	if hurtbox.get_owner_body() == shooter:
+		return
+	_spent = true
+	hurtbox.hit(damage, shooter)
 	queue_free()

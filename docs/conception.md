@@ -262,8 +262,8 @@ docs/     ce document
 
 | Brique | Rôle |
 |---|---|
-| `Health` (nœud composant) | `max_hp`, `hp`, `take_damage(amount, source)`, signaux `damaged`, `died`. Utilisé par le joueur, les ennemis, les objectifs et les structures. |
-| `Hurtbox` (`Area3D`) | Reçoit les projectiles et les attaques, relaie vers `Health`. |
+| `Health` (nœud composant, **existe**) | `max_hp`, `hp`, `take_damage(amount, source)`, signaux `damaged`, `died`. Utilisé par le joueur, les ennemis, les objectifs et les structures. |
+| `Hurtbox` (`Area3D`, **existe**) | Reçoit les projectiles et les attaques, relaie vers `Health`. Sur la couche de son propriétaire ; les balles ignorent les corps des persos et ne touchent que les Hurtbox (et le monde). |
 | `enemy_base.gd` + `EnemyData` | Base commune des 4 types d'ennemis (§5). |
 | `WaveManager` | Lit les `WaveData`, fait apparaître les ennemis, signale le début et la fin des vagues. |
 | `GameState` (autoload) | Score, vague courante, état des objectifs, victoire ou défaite. |
@@ -275,7 +275,7 @@ docs/     ce document
 
 `planets` (existant), `players`, `enemies`, `objectives`, `enemy_structures`, `spawn_points`.
 
-### Couches de collision — **Proposé** (à poser dans les paramètres du projet)
+### Couches de collision — **Décidé** (dans `project.godot`, constantes dans `scripts/collision_layers.gd`)
 
 | # | Nom | Exemple |
 |---|---|---|

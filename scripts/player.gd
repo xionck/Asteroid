@@ -24,6 +24,10 @@ const BULLET_SCENE := preload("res://scenes/bullet.tscn")
 @export var main_fire_delay := 0.15      ## secondes entre deux balles (tir principal)
 @export var secondary_fire_delay := 0.6  ## secondes entre deux éventails (tir secondaire)
 @export var spread_angle_deg := 12.0     ## écart entre les balles de l'éventail
+@export var main_damage := 1.0           ## dégâts d'une balle du tir principal
+@export var secondary_damage := 1.0      ## dégâts de chaque balle de l'éventail
+## Ce que le viseur peut viser (rayon depuis la caméra).
+@export_flags_3d_physics var aim_mask := CollisionLayers.MONDE | CollisionLayers.ENNEMIS | CollisionLayers.STRUCTURES_ENNEMIES
 
 @export_group("Visée")
 ## Sensibilité verticale de la souris (radians par pixel).
@@ -74,6 +78,9 @@ func _ready() -> void:
 	# On "capture" la souris : invisible et bloquée dans la fenêtre, pour tourner librement.
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_cam_stiffness = camera_stiffness
+	var health := get_node_or_null("Health") as Health
+	if health:
+		health.died.connect(_on_died)
 	var probe := BULLET_SCENE.instantiate()
 	_bullet_lifetime = probe.lifetime
 	probe.free()
@@ -125,17 +132,24 @@ func _physics_process(delta: float) -> void:
 
 	if Input.is_action_pressed("shoot_main") and _main_cooldown <= 0.0:
 		_main_cooldown = main_fire_delay
-		_shoot(0.0, "ArmeGauche")  # tir principal = arme du bras gauche
+		_shoot(0.0, "ArmeGauche", main_damage)  # tir principal = arme du bras gauche
 
 	if Input.is_action_pressed("shoot_secondary") and _secondary_cooldown <= 0.0:
 		_secondary_cooldown = secondary_fire_delay
 		for i in [-1, 0, 1]:
-			_shoot(deg_to_rad(spread_angle_deg) * i, "ArmeDroite")  # secondaire = bras droit
+			_shoot(deg_to_rad(spread_angle_deg) * i, "ArmeDroite", secondary_damage)  # secondaire = bras droit
+
+
+## Mort du joueur : la partie est finie (décision §2 du document de conception).
+## Pour l'instant le robot s'arrête ; l'écran de fin viendra avec GameState.
+func _on_died(_source: Node) -> void:
+	set_physics_process(false)
+	velocity = Vector3.ZERO
 
 
 ## Tire une balle depuis l'arme `weapon_slot` du robot ("ArmeGauche" ou
 ## "ArmeDroite") vers le point visé, tournée de `angle` (radians) vers la gauche.
-func _shoot(angle: float, weapon_slot: String) -> void:
+func _shoot(angle: float, weapon_slot: String, damage: float) -> void:
 	var start := _muzzle_position(weapon_slot)
 	var shot := _shot_towards(start, _aim_point)
 	var forward: Vector3 = shot[0]
@@ -156,6 +170,7 @@ func _shoot(angle: float, weapon_slot: String) -> void:
 	bullet.speed = bullet_speed * cos(pitch)
 	bullet.climb_speed = bullet_speed * sin(pitch)
 	bullet.shooter = self
+	bullet.damage = damage
 	bullet.scale = Vector3.ONE * diameter  # la scène bullet.tscn fait 1 m de diamètre
 	# On ajoute la balle à la scène (pas au joueur, sinon elle suivrait ses mouvements).
 	get_parent().add_child(bullet)
@@ -237,7 +252,7 @@ func _update_aim() -> void:
 	var from := cam.project_ray_origin(screen)
 	var ray_dir := cam.project_ray_normal(screen)
 	var reach := bullet_speed * _bullet_lifetime
-	var q := PhysicsRayQueryParameters3D.create(from, from + ray_dir * reach, collision_mask, [get_rid()])
+	var q := PhysicsRayQueryParameters3D.create(from, from + ray_dir * reach, aim_mask, [get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	var on_target := false
 	if hit:

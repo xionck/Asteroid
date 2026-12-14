@@ -57,6 +57,17 @@ backward={
 ]
 }
 
+[layer_names]
+
+3d_physics/layer_1="monde"
+3d_physics/layer_2="joueur"
+3d_physics/layer_3="ennemis"
+3d_physics/layer_4="projectiles_joueur"
+3d_physics/layer_5="projectiles_ennemis"
+3d_physics/layer_6="objectifs"
+3d_physics/layer_7="structures_ennemies"
+3d_physics/layer_8="zones"
+
 [physics]
 
 3d/physics_engine="Jolt Physics"

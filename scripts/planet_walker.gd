@@ -15,6 +15,9 @@ extends CharacterBody3D
 @export var strafe_speed := 6.0      ## vitesse du pas de côté (m/s)
 @export var turn_speed := 2.5        ## vitesse de rotation (radians/s), utilisée par les ennemis
 @export var gravity_strength := 20.0 ## force de la gravité (m/s²)
+## Couches considérées comme « le sol » par les rayons (pente, pose au démarrage) :
+## le monde seulement, pour ne pas prendre un autre personnage pour le sol.
+@export_flags_3d_physics var ground_mask := CollisionLayers.MONDE
 
 @export_group("Inertie")
 ## Accélération avant/arrière (m/s²). Plus c'est petit, plus le démarrage est lent.
@@ -197,7 +200,7 @@ func _probe_ground_normal(up: Vector3) -> Vector3:
 			fwd * slope_footprint.y, -fwd * slope_footprint.y]:
 		var base: Vector3 = global_position + offset
 		var query := PhysicsRayQueryParameters3D.create(base + up * 1.0, base - up * 2.5,
-			collision_mask, [get_rid()])
+			ground_mask, [get_rid()])
 		var hit := space.intersect_ray(query)
 		if hit.is_empty():
 			return Vector3.ZERO
@@ -217,7 +220,7 @@ func _snap_to_ground() -> void:
 	var up := get_up()
 	var center := planet.global_position
 	var from := center + up * (global_position.distance_to(center) + 50.0)
-	var query := PhysicsRayQueryParameters3D.create(from, center, collision_mask, [get_rid()])
+	var query := PhysicsRayQueryParameters3D.create(from, center, ground_mask, [get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty():
 		return
