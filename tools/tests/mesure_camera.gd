@@ -1,8 +1,9 @@
 extends Node
-## Mesure du retour de la caméra après un sprint (T20).
+## Mesure de l'élastique de la caméra pendant un sprint (T20, T33).
 ## Godot_console.exe --headless --path . res://tools/tests/mesure_camera.tscn
-## Le robot sprinte 2 s puis s'arrête ; on mesure le retard de la caméra (écart
-## entre sa position et sa place de repos) et le temps pour revenir sous 0,3 m.
+## Le robot avance, sprinte (touche maintenue), et on mesure le retard de la
+## caméra (écart avec sa place de repos), puis le temps de retour sous 0,3 m
+## compté à partir de la FIN du sprint (sprint_duration), pas du relâchement.
 
 const MAIN := preload("res://scenes/main.tscn")
 
@@ -14,23 +15,30 @@ func _ready() -> void:
 		e.queue_free()
 	await _frames(30)
 	var p = main.get_node("Player")
+	var dt := 1.0 / Engine.physics_ticks_per_second
 	Input.action_press("forward")
+	await _frames(20)
 	Input.action_press("sprint")
 	var max_lag := 0.0
-	for i in 120:
-		await get_tree().physics_frame
-		max_lag = maxf(max_lag, _lag(p))
-	print("retard max pendant le sprint : %.2f m" % max_lag)
-	# Fin du sprint : on lâche le sprint, on continue d'avancer en marche.
-	Input.action_release("sprint")
-	var t := 0.0
+	var lag_at_end := -1.0
+	var t_after := 0.0
 	var back := -1.0
-	while t < 3.0:
+	var started := false
+	for i in int(3.0 / dt):
 		await get_tree().physics_frame
-		t += 1.0 / Engine.physics_ticks_per_second
-		if back < 0.0 and _lag(p) < 0.3:
-			back = t
-	print("fin du sprint → caméra revenue (< 0,3 m) en %.2f s" % back)
+		var lag := _lag(p)
+		max_lag = maxf(max_lag, lag)
+		if p._sprint_left > 0.0:
+			started = true
+		elif started:
+			if lag_at_end < 0.0:
+				lag_at_end = lag
+			t_after += dt
+			if back < 0.0 and lag < 0.3:
+				back = t_after
+	print("retard max : %.2f m (plafond %.1f m)" % [max_lag, p.camera_max_lag])
+	print("retard à la fin du sprint : %.2f m → revenue (< 0,3 m) en %.2f s après la fin du sprint" % [lag_at_end, back])
+	Input.action_release("sprint")
 	Input.action_release("forward")
 	get_tree().quit()
 

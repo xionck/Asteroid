@@ -69,13 +69,11 @@ const BULLET_SCRIPT := preload("res://scripts/bullet.gd")
 @export var camera_sprint_stiffness := 2.0
 ## Amortissement de l'élastique (1 = aucun rebond, plus petit = rebondit).
 @export_range(0.1, 1.5) var camera_damping := 0.55
-## Vitesse de passage à la raideur souple, au début du sprint (la caméra se détache).
-@export var camera_blend_speed := 6.0
 ## Vitesse de retour à la raideur normale, à la fin du sprint (la caméra se
 ## recolle derrière le joueur). Plus grand = retour plus rapide.
 @export var camera_return_blend_speed := 8.0
 ## Retard maximal de la caméra (m) : au-delà, l'élastique ne s'étire plus.
-@export var camera_max_lag := 15.0
+@export var camera_max_lag := 8.0
 
 var _mouse_turn := 0.0      # rotation accumulée par la souris depuis le dernier frame
 var _main_cooldown := 0.0
@@ -86,6 +84,7 @@ var _aim_point := Vector3.ZERO  # point visé (monde) : là où pointe le viseur
 var _camera_rest := Transform3D.IDENTITY  # position de départ de la caméra
 var _cam_pos := Vector3.ZERO      # position de la caméra (monde), au bout de l'élastique
 var _cam_vel := Vector3.ZERO
+var _cam_target_prev := Vector3.ZERO  # place de repos au frame précédent (pour sa vitesse)
 var _cam_stiffness := 0.0         # raideur actuelle (passe en douceur d'une valeur à l'autre)
 var _cam_started := false
 var _bullet_lifetime := 2.0       # durée de vie d'une balle (lue dans bullet.tscn) : portée
@@ -305,15 +304,24 @@ func _update_camera(delta: float) -> void:
 		_cam_started = true
 		_cam_pos = target.origin
 		_cam_vel = Vector3.ZERO
-	var horizontal := velocity - get_up() * velocity.dot(get_up())
-	# Souple tant qu'on va plus vite que la marche : pendant le sprint et le freinage qui suit.
-	var sprinting := horizontal.length() > move_speed * 1.05
+		_cam_target_prev = target.origin
+	# Vitesse de la place de repos (elle suit le joueur).
+	var target_vel := (target.origin - _cam_target_prev) / delta if delta > 0.0 else Vector3.ZERO
+	_cam_target_prev = target.origin
+	# Souple seulement pendant le sprint (sprint_duration) : dès qu'il se termine, la
+	# caméra revient, quel que soit son retard (même pendant le freinage qui suit).
+	var sprinting := _sprint_left > 0.0
 	var wanted := camera_sprint_stiffness if sprinting else camera_stiffness
-	var blend := camera_return_blend_speed if wanted > _cam_stiffness else camera_blend_speed
-	_cam_stiffness = lerpf(_cam_stiffness, wanted, 1.0 - exp(-blend * delta))
-	# Ressort : accélération = w² × écart - 2 × amortissement × w × vitesse
+	if wanted < _cam_stiffness:
+		_cam_stiffness = wanted  # début du sprint : la caméra se détache tout de suite
+	else:
+		_cam_stiffness = lerpf(_cam_stiffness, wanted, 1.0 - exp(-camera_return_blend_speed * delta))
+	# Ressort : accélération = w² × écart - 2 × amortissement × w × vitesse relative.
+	# L'amortissement agit sur la vitesse PAR RAPPORT au joueur : à vitesse
+	# constante la caméra ne traîne pas, et le retour prend le même temps que le
+	# joueur roule vite ou non.
 	var w := _cam_stiffness
-	var accel := (target.origin - _cam_pos) * w * w - _cam_vel * 2.0 * camera_damping * w
+	var accel := (target.origin - _cam_pos) * w * w - (_cam_vel - target_vel) * 2.0 * camera_damping * w
 	_cam_vel += accel * delta
 	_cam_pos += _cam_vel * delta
 	# L'élastique ne s'étire pas au-delà de camera_max_lag.
