@@ -4,12 +4,14 @@ extends Node
 ## Code de sortie 0 = tout est bon.
 
 const MAIN := preload("res://scenes/main.tscn")
+const BANC := preload("res://tools/tests/banc.gd")
 
 var _fails := 0
 
 
 func _ready() -> void:
 	var main := MAIN.instantiate()
+	BANC.prepare(main)
 	add_child(main)
 	for e in get_tree().get_nodes_in_group("enemies"):
 		e.queue_free()

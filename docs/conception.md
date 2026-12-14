@@ -58,6 +58,14 @@ Victoire : survivre à la dernière vague / tuer le boss.
 - Points d'apparition : marqueurs (`Marker3D`, groupe `spawn_points`) posés sur la lune,
   hors des cratères jouables (réutiliser `lune_craters.json` comme dans `props.py`).
 - Montée en difficulté : nombre, mélange des types, structures de buff, élites.
+- **Fait** (étape 2) : `scripts/wave_manager.gd` (nœud `WaveManager` de `main.tscn`), ressources
+  `WaveData` / `WaveGroup` dans `data/vagues/`. 16 points d'apparition hors cratères
+  (`SpawnPoints`) ; un groupe sort d'un point tiré parmi les 3 plus proches du joueur à
+  plus de 40 m (en éventail de 3 m). La vague finit quand tous ses ennemis sont morts,
+  puis répit. HUD en haut : « Vague 2 / 3 — 5 ennemis », compte à rebours du répit.
+- **Proposé** (valeurs d'essai) : 3 vagues de Mêlée (4, 7 puis 10), première après 3 s,
+  répit 5 s. Après la dernière : « Toutes les vagues sont repoussées ! » (la victoire
+  et la défaite viendront avec les objectifs, étape 3).
 
 ---
 
@@ -133,6 +141,27 @@ du joueur. Les pièces du robot peuvent ajouter, remplacer ou modifier un pouvoi
 | **Spray** | Contrôle de zone devant lui | Gerbe de projectiles en éventail ou cône (acide ?) | Le contourner, l'attaquer de côté |
 | **AOE** | Lent, résistant, menace les objectifs | Zone marquée au sol qui explose après un délai | Sortir de la zone, le tuer en priorité |
 
+### Mêlée — **Fait** (étape 2), valeurs **Proposé**
+
+`scenes/enemy_melee.tscn`, `scripts/enemy_melee.gd`, stats dans `data/ennemis/melee.tres`.
+Forme provisoire : corps vert acide aplati et deux pinces violettes (primitives Godot).
+
+| Phase | Comportement | Valeurs |
+|---|---|---|
+| Approche | Court vers le joueur le plus proche ; bloqué par un rocher ou un bâtiment, il longe l'obstacle du côté du joueur jusqu'à ce que le chemin soit libre sur 6 m | 10 m/s ±10 % par ennemi, rotation 3 rad/s |
+| Annonce (télégraphe) | À 8 m, s'arrête, gonfle (×1,2) et clignote en blanc ; vise le joueur pendant la première moitié, puis sa direction se fige | 0,5 s |
+| Charge | Bond en ligne droite ; frappe une fois au contact (centres à moins de 1,8 m) | 20 m/s, 0,6 s max, 10 dégâts |
+| Récupère | Immobile : le moment de le punir | 0,8 s |
+
+PV 3 (3 balles du tir principal). Esquive : un pas de côté pendant la seconde
+moitié de l'annonce (vérifié par `test_vagues`).
+
+À revoir (vu dans les captures) : à plusieurs, ils s'empilent sur le robot et
+bouchent la vue ; il faudra qu'ils se repoussent entre eux et reculent après la frappe.
+
+La cible errante `enemy.tscn` (`enemy.gd`) ne fait plus partie du jeu : elle sert
+de cible mobile aux tests et mesures (`tools/tests/banc.gd`).
+
 **Décidé** : les projectiles ennemis suivent la courbure de la lune, comme `bullet.gd` ;
 on réutilise le même script avec un `shooter` et une couche de collision différents.
 
@@ -205,7 +234,7 @@ Valeurs pour un ennemi à 8 m/s, Hurtbox de 0,6 m :
 |---|---|---|
 | `bullet_hit_radius` | `player.gd` (plus tard `WeaponData`, par arme) | Marge d'erreur : le réglage principal |
 | `bullet_speed` (30 m/s) | `player.gd` | Plus rapide = moins d'avance à donner (×2 vitesse = ½ avance), mais le tir courbe se voit moins |
-| Vitesse de l'ennemi (`move_speed`, 8 m/s) | `EnemyData` (§5), variable selon le type | Plus rapide = plus d'avance et moins de marge de temps |
+| Vitesse de l'ennemi (`move_speed` : 8 m/s pour la cible errante des mesures, 10 m/s ±10 % pour le Mêlée) | `EnemyData` (§5), variable selon le type | Plus rapide = plus d'avance et moins de marge de temps |
 | Rayon de la Hurtbox de l'ennemi (0,6 m) | `enemy.tscn` (plus tard par type) | Cibles grosses (Tank) faciles, petites (Kamikaze) difficiles |
 | `bullet_size_ratio` (0,15) | `player.gd` | Taille visible seulement : ne change pas la touche |
 
@@ -305,7 +334,8 @@ projectiles, peu de lumières dynamiques simultanées (les flashs vivent 1–3 f
 
 ```
 scenes/   main.tscn (niveau), player.tscn, bullet.tscn, decor.tscn, robot/…
-scripts/  un script par rôle (planet_walker, player, enemy, bullet, robot_body, crosshair)
+scripts/  un script par rôle (planet_walker, player, enemy_base, enemy_melee, bullet, wave_manager…)
+data/     ressources de réglage : ennemis/ (EnemyData), vagues/ (WaveData)
 assets/   <famille>/source/ (fichiers .blend et scripts Blender, ignorés par Godot via .gdignore)
           <famille>/*.glb|gltf, textures/, materials/
 docs/     ce document
@@ -317,8 +347,8 @@ docs/     ce document
 |---|---|
 | `Health` (nœud composant, **existe**) | `max_hp`, `hp`, `take_damage(amount, source)`, signaux `damaged`, `died`. Utilisé par le joueur, les ennemis, les objectifs et les structures. |
 | `Hurtbox` (`Area3D`, **existe**) | Reçoit les projectiles et les attaques, relaie vers `Health`. Sur la couche de son propriétaire ; les balles ignorent les corps des persos et ne touchent que les Hurtbox (et le monde). |
-| `enemy_base.gd` + `EnemyData` | Base commune des 4 types d'ennemis (§5). |
-| `WaveManager` | Lit les `WaveData`, fait apparaître les ennemis, signale le début et la fin des vagues. |
+| `enemy_base.gd` + `EnemyData` (**existent**) | Base commune des 4 types d'ennemis (§5) : stats, PV, cible, rotation vers la cible, mort (signal `killed`). |
+| `WaveManager` (**existe**) | Lit les `WaveData`, fait apparaître les ennemis, signale le début et la fin des vagues. |
 | `GameState` (autoload) | Score, vague courante, état des objectifs, victoire ou défaite. |
 | `Events` (autoload, bus de signaux) | `enemy_killed`, `objective_damaged`… pour découpler le HUD et les effets. |
 | `Ability` | Base des pouvoirs (§4). |
@@ -387,7 +417,7 @@ docs/     ce document
 ## 14. Feuille de route proposée
 
 1. **Combat de base** : `Health` / `Hurtbox`, dégâts des balles, mort de l'ennemi, HUD des PV.
-2. **Ennemi Mêlée** + `WaveManager` simple → première boucle jouable.
+2. ~~**Ennemi Mêlée** + `WaveManager` simple → première boucle jouable.~~ **Fait.**
 3. **Objectifs** à protéger + conditions de victoire et de défaite.
 4. Ennemis **Tireur**, **Spray**, **AOE**.
 5. **Pouvoirs** (bouclier, trace brûlante, sprint amélioré).

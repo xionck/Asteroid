@@ -5,6 +5,7 @@ extends Node
 ##   Godot_console.exe --headless --path . res://tools/tests/mesure_envol.tscn
 
 const MAIN := preload("res://scenes/main.tscn")
+const BANC := preload("res://tools/tests/banc.gd")
 
 
 func _ready() -> void:
@@ -13,6 +14,7 @@ func _ready() -> void:
 	var worst_air := 0.0
 	for k in 8:
 		var main := MAIN.instantiate()
+		BANC.prepare(main)
 		add_child(main)
 		for e in get_tree().get_nodes_in_group("enemies"):
 			e.queue_free()

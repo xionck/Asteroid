@@ -1,0 +1,18 @@
+class_name EnemyData
+extends Resource
+## Statistiques d'un type d'ennemi (une ressource .tres par type, dans
+## data/ennemis/). Lues par enemy_base.gd au démarrage de l'ennemi.
+## Voir docs/conception.md §5.
+
+@export var display_name := "Ennemi"
+@export var max_hp := 3.0                 ## points de vie
+@export var move_speed := 10.0            ## vitesse de marche (m/s)
+## Écart de vitesse au hasard d'un ennemi à l'autre (0.1 = ±10 %) : des
+## vitesses variées obligent à anticiper chaque cible différemment.
+@export_range(0.0, 0.5) var speed_variation := 0.1
+@export var turn_speed := 3.0             ## vitesse de rotation (radians/s)
+@export var damage := 10.0                ## dégâts d'une attaque
+@export var attack_range := 8.0           ## distance à la cible où il lance son attaque (m)
+@export var attack_cooldown := 0.8        ## pause après une attaque (s) : il est vulnérable
+@export var score := 10                   ## points rapportés quand il meurt
+@export var color := Color(0.55, 1.0, 0.1) ## couleur d'identification du type

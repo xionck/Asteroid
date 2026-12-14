@@ -6,6 +6,7 @@ extends Node
 ##   Godot_console.exe --headless --path . res://tools/tests/mesure_tir.tscn
 
 const MAIN := preload("res://scenes/main.tscn")
+const BANC := preload("res://tools/tests/banc.gd")
 ## Anticipation du tireur automatique : calée à la main (×1,3 touche le plus).
 ## Avec ×1, les balles arrivent ~2 m derrière l'ennemi (cause non trouvée : les
 ## vitesses réelles de l'ennemi, 8 m/s, et des balles, 30 m/s, sont justes).
@@ -26,6 +27,7 @@ func _ready() -> void:
 
 func _run(radius: float, lead: bool) -> void:
 	var main := MAIN.instantiate()
+	BANC.prepare(main)
 	add_child(main)
 	_hits = 0
 	for e in get_tree().get_nodes_in_group("enemies"):

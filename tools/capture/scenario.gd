@@ -10,6 +10,7 @@ extends Node
 ## que le joueur les lise, à chaque frame.
 
 const MAIN := preload("res://scenes/main.tscn")
+const BANC := preload("res://tools/tests/banc.gd")
 const SCENARIOS := preload("res://tools/capture/scenarios.gd")
 const THUMB := Vector2i(640, 360)  ## taille d'une photo sur la planche
 const COLUMNS := 3
@@ -37,7 +38,12 @@ func _ready() -> void:
 		get_tree().quit(2)
 		return
 	_sc = SCENARIOS.SCENARIOS[_name]
+	seed(1)  # même hasard à chaque fois (points d'apparition, vitesses) : captures comparables
 	_main = MAIN.instantiate()
+	# Sans vagues (et avec les cibles errantes), sauf pour les scénarios « vagues ».
+	BANC.prepare(_main, not _sc.get("vagues", false))
+	if _sc.get("vagues", false):
+		_main.get_node("WaveManager").autostart = true
 	add_child(_main)
 	_player = _main.get_node("Player")
 	var layer := CanvasLayer.new()

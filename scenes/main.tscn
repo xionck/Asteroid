@@ -1,7 +1,12 @@
 [gd_scene format=3 uid="uid://crw1q4xrtvvpq"]
 
 [ext_resource type="PackedScene" uid="uid://cxxlpqmu4chuj" path="res://scenes/player.tscn" id="1_player"]
-[ext_resource type="PackedScene" path="res://scenes/enemy.tscn" id="5_enemy"]
+[ext_resource type="Script" path="res://scripts/wave_manager.gd" id="5_waves"]
+[ext_resource type="Resource" path="res://data/vagues/vague_1.tres" id="6_v1"]
+[ext_resource type="Resource" path="res://data/vagues/vague_2.tres" id="7_v2"]
+[ext_resource type="Resource" path="res://data/vagues/vague_3.tres" id="8_v3"]
+[ext_resource type="Script" path="res://scripts/wave_hud.gd" id="9_wavehud"]
+[ext_resource type="Script" path="res://scripts/wave_data.gd" id="10_wavedata"]
 [ext_resource type="PackedScene" uid="uid://c8kafykrbdb5d" path="res://assets/planet/lune.glb" id="3_lune"]
 [ext_resource type="PackedScene" path="res://scenes/decor.tscn" id="4_decor"]
 
@@ -29,11 +34,70 @@ transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 0, 0, 0)
 [node name="Player" parent="." unique_id=599169873 instance=ExtResource("1_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 80.91049, 0)
 
-[node name="Enemy" parent="." unique_id=1109352852 instance=ExtResource("5_enemy")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 81.5, 0, 0)
+[node name="SpawnPoints" type="Node3D" parent="."]
 
-[node name="Enemy2" parent="." instance=ExtResource("5_enemy")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 80, -15)
+[node name="Point1" type="Marker3D" parent="SpawnPoints" groups=["spawn_points"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.43, -83.86, -4.63)
 
-[node name="Enemy3" parent="." instance=ExtResource("5_enemy")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10, 80, -12)
+[node name="Point2" type="Marker3D" parent="SpawnPoints" groups=["spawn_points"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -35.38, -4.34, 76.06)
+
+[node name="Point3" type="Marker3D" parent="SpawnPoints" groups=["spawn_points"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 77.71, 0.98, 31.87)
+
+[node name="Point4" type="Marker3D" parent="SpawnPoints" groups=["spawn_points"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.60, 2.66, -83.29)
+
+[node name="Point5" type="Marker3D" parent="SpawnPoints" groups=["spawn_points"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -80.04, -13.30, -21.74)
+
+[node name="Point6" type="Marker3D" parent="SpawnPoints" groups=["spawn_points"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 70.04, 26.74, -37.89)
+
+[node name="Point7" type="Marker3D" parent="SpawnPoints" groups=["spawn_points"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 28.45, 46.34, 64.02)
+
+[node name="Point8" type="Marker3D" parent="SpawnPoints" groups=["spawn_points"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 33.61, -53.34, 55.51)
+
+[node name="Point9" type="Marker3D" parent="SpawnPoints" groups=["spawn_points"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -43.13, 53.34, -48.48)
+
+[node name="Point10" type="Marker3D" parent="SpawnPoints" groups=["spawn_points"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 65.37, -50.26, -16.03)
+
+[node name="Point11" type="Marker3D" parent="SpawnPoints" groups=["spawn_points"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -23.09, -54.46, -59.64)
+
+[node name="Point12" type="Marker3D" parent="SpawnPoints" groups=["spawn_points"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -75.82, 16.10, 32.37)
+
+[node name="Point13" type="Marker3D" parent="SpawnPoints" groups=["spawn_points"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -57.22, -60.90, 8.54)
+
+[node name="Point14" type="Marker3D" parent="SpawnPoints" groups=["spawn_points"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 55.08, 62.58, 10.30)
+
+[node name="Point15" type="Marker3D" parent="SpawnPoints" groups=["spawn_points"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 24.60, 65.66, -46.26)
+
+[node name="Point16" type="Marker3D" parent="SpawnPoints" groups=["spawn_points"]]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 35.19, -39.90, -65.00)
+
+[node name="WaveManager" type="Node" parent="." groups=["wave_manager"]]
+script = ExtResource("5_waves")
+waves = Array[ExtResource("10_wavedata")]([ExtResource("6_v1"), ExtResource("7_v2"), ExtResource("8_v3")])
+
+[node name="HUDVagues" type="CanvasLayer" parent="."]
+
+[node name="Vague" type="Label" parent="HUDVagues"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 16.0
+offset_bottom = 56.0
+grow_horizontal = 2
+horizontal_alignment = 1
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 28
+script = ExtResource("9_wavehud")

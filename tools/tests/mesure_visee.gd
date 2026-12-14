@@ -5,10 +5,12 @@ extends Node
 ## Capture d'écran : user://visee.png
 
 const MAIN := preload("res://scenes/main.tscn")
+const BANC := preload("res://tools/tests/banc.gd")
 
 
 func _ready() -> void:
 	var main := MAIN.instantiate()
+	BANC.prepare(main)
 	add_child(main)
 	await _frames(30)
 	var p = main.get_node("Player")

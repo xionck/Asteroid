@@ -37,6 +37,9 @@ Code de sortie 0 = tout est bon. Résultats dans `rapports/` (non versionné) :
    avec sa scène `.tscn`) : ce qui doit être vrai, avec un message clair.
 2. Ajouter un scénario dans `tools/capture/scenarios.gd` : touches à des
    instants, rotation, regard, et instants des photos.
+   Par défaut, tests et scénarios tournent **sans vagues**, avec 3 cibles errantes
+   (`tools/tests/banc.gd`) ; un scénario avec `"vagues": true` joue les vraies vagues
+   (voir les scénarios « vagues » et « melee »).
 3. `bash tools/protocole.sh` puis lire `rapports/rapport.md` et les planches.
 4. Après chaque commit : envoyer le rapport et les planches utiles sur le
    téléphone, et mettre à jour le sheet GA_tasks.
@@ -45,7 +48,7 @@ Code de sortie 0 = tout est bon. Résultats dans `rapports/` (non versionné) :
 
 - Les captures ouvrent une vraie fenêtre (rendu Vulkan) : il faut un écran
   allumé sur le PC. Les tests et mesures tournent sans fenêtre.
-- `--fixed-fps 60` rend les scénarios reproductibles, mais les ennemis gardent
-  leur propre comportement.
+- `--fixed-fps 60` et une graine de hasard fixe (`seed(1)`) rendent les scénarios
+  reproductibles : mêmes points d'apparition et mêmes vitesses d'ennemis à chaque fois.
 - Les planches ne remplacent pas une partie jouée : elles montrent des instants,
   pas la sensation en continu.

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WaveData" format=3]
+
+[ext_resource type="Script" path="res://scripts/wave_data.gd" id="1_wave"]
+[ext_resource type="Script" path="res://scripts/wave_group.gd" id="2_group"]
+[ext_resource type="PackedScene" path="res://scenes/enemy_melee.tscn" id="3_melee"]
+
+[sub_resource type="Resource" id="G1"]
+script = ExtResource("2_group")
+enemy = ExtResource("3_melee")
+count = 4
+delay = 0.0
+interval = 0.6
+spawn_point = -1
+
+[resource]
+script = ExtResource("1_wave")
+groups = Array[ExtResource("2_group")]([SubResource("G1")])

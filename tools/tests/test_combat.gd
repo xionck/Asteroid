@@ -5,6 +5,7 @@ extends Node
 ## Code de sortie 0 = tout est bon, 1 = au moins un échec (voir la sortie).
 
 const MAIN := preload("res://scenes/main.tscn")
+const BANC := preload("res://tools/tests/banc.gd")
 const BULLET := preload("res://scenes/bullet.tscn")
 
 var _fails := 0
@@ -13,6 +14,7 @@ var _fails := 0
 func _ready() -> void:
 	_test_health()
 	var main := MAIN.instantiate()
+	BANC.prepare(main)
 	add_child(main)
 	await _frames(10)  # laisse les persos se poser sur le sol
 	var player := main.get_node("Player")

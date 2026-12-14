@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://scripts/enemy_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Mêlée"
+max_hp = 3.0
+move_speed = 10.0
+speed_variation = 0.1
+turn_speed = 3.0
+damage = 10.0
+attack_range = 8.0
+attack_cooldown = 0.8
+score = 10
+color = Color(0.55, 1, 0.1, 1)

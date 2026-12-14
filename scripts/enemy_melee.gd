@@ -1,0 +1,184 @@
+extends EnemyBase
+## Ennemi Mêlée (docs/conception.md §5) : nombreux, rapides, fragiles.
+## Machine à états :
+##   CHERCHE_CIBLE → APPROCHE → ANNONCE → CHARGE → RECUPERE → CHERCHE_CIBLE
+## - APPROCHE : se tourne vers la cible et court vers elle.
+## - ANNONCE (télégraphe) : à `data.attack_range`, il s'arrête, gonfle et
+##   clignote pendant `telegraph_time` ; il vise la cible pendant la première
+##   partie (`telegraph_track_ratio`), puis sa direction est figée.
+## - CHARGE : bond en ligne droite (direction figée) à `charge_speed` ; s'il
+##   arrive au contact de la cible, il frappe une fois (`data.damage`).
+## - RECUPERE : immobile `data.attack_cooldown` s, le moment de le punir.
+
+enum State { CHERCHE_CIBLE, APPROCHE, ANNONCE, CHARGE, RECUPERE }
+
+@export var telegraph_time := 0.5   ## durée de l'annonce avant la charge (s)
+## Part de l'annonce pendant laquelle il suit encore la cible des yeux ; ensuite
+## sa direction est figée : un pas de côté à ce moment fait rater la charge.
+@export_range(0.0, 1.0) var telegraph_track_ratio := 0.5
+@export var charge_speed := 20.0    ## vitesse de la charge (m/s)
+@export var charge_time := 0.6      ## durée maximale de la charge (s)
+## Distance entre les centres à laquelle la charge touche la cible (m).
+@export var hit_reach := 1.8
+## Angle maximal (degrés) entre l'avant et la cible pour lancer l'annonce.
+@export var attack_angle_deg := 25.0
+@export var telegraph_color := Color(1.0, 1.0, 0.85)  ## lueur de l'annonce
+@export var telegraph_scale := 1.2  ## le corps gonfle de ça pendant l'annonce
+## Contournement : bloqué contre un obstacle (rocher, bâtiment) pendant
+## l'approche, il longe l'obstacle du côté de la cible jusqu'à ce que le
+## chemin soit libre sur `detour_clear_distance` m, au plus `detour_time` s.
+@export var detour_time := 3.0
+@export var detour_clear_distance := 6.0
+
+var state := State.CHERCHE_CIBLE
+var _state_time := 0.0
+var _has_hit := false
+var _visual: Node3D = null
+var _materials: Array[StandardMaterial3D] = []
+var _detour_dir := Vector3.ZERO   # direction du contournement (monde)
+var _detour_left := 0.0           # temps de contournement restant (s)
+
+
+func _ready() -> void:
+	super()
+	_visual = get_node_or_null("Visuel") as Node3D
+	# Matériaux propres à cet ennemi (pour faire clignoter lui seul).
+	if _visual:
+		for m in _visual.find_children("*", "MeshInstance3D", true, false):
+			var mi := m as MeshInstance3D
+			var mat := mi.get_active_material(0) as StandardMaterial3D
+			if mat:
+				mat = mat.duplicate()
+				if data and mi.name == "Corps":
+					mat.albedo_color = data.color
+				mi.material_override = mat
+				_materials.append(mat)
+
+
+func _physics_process(delta: float) -> void:
+	_update_state(delta)
+	super(delta)
+
+
+func _set_state(s: State) -> void:
+	state = s
+	_state_time = 0.0
+	_set_glow(0.0)
+	if _visual:
+		_visual.scale = Vector3.ONE
+	if s == State.CHARGE:
+		_has_hit = false
+		var up := get_up()
+		var fwd := -global_basis.z
+		fwd = (fwd - up * fwd.dot(up)).normalized()
+		velocity = fwd * charge_speed + up * velocity.dot(up)
+
+
+func _update_state(delta: float) -> void:
+	_state_time += delta
+	if target != null and not is_instance_valid(target):
+		target = null
+	match state:
+		State.CHERCHE_CIBLE:
+			target = find_target()
+			if target:
+				_set_state(State.APPROCHE)
+		State.APPROCHE:
+			_update_detour(delta)
+			if target == null:
+				_set_state(State.CHERCHE_CIBLE)
+			elif global_position.distance_to(target.global_position) <= _attack_range() \
+					and absf(angle_to_point(target.global_position)) <= deg_to_rad(attack_angle_deg):
+				_set_state(State.ANNONCE)
+		State.ANNONCE:
+			var t := _state_time / maxf(telegraph_time, 0.01)
+			_set_glow(0.5 + 0.5 * sin(t * TAU * 3.0))  # 3 clignotements
+			if _visual:
+				_visual.scale = Vector3.ONE * lerpf(1.0, telegraph_scale, minf(t * 2.0, 1.0))
+			if _state_time >= telegraph_time:
+				_set_state(State.CHARGE)
+		State.CHARGE:
+			if target and not _has_hit \
+					and global_position.distance_to(target.global_position) <= hit_reach:
+				_has_hit = true
+				var hurtbox := target.get_node_or_null("Hurtbox") as Hurtbox
+				if hurtbox:
+					hurtbox.hit(data.damage if data else 10.0, self)
+			if _has_hit or _state_time >= charge_time:
+				_set_state(State.RECUPERE)
+		State.RECUPERE:
+			if _state_time >= (data.attack_cooldown if data else 0.8):
+				_set_state(State.CHERCHE_CIBLE)
+
+
+## Bloqué contre un mur (pas un autre perso) : on longe le mur du côté de la
+## cible, jusqu'à ce que le chemin vers elle soit libre sur `detour_clear_distance` m
+## (au plus `detour_time` s).
+func _update_detour(delta: float) -> void:
+	if _detour_left > 0.0:
+		_detour_left = maxf(_detour_left - delta, 0.0)
+		if target and detour_time - _detour_left > 0.2 and _path_clear():
+			_detour_left = 0.0
+	if target == null or not is_on_wall():
+		return
+	for k in get_slide_collision_count():
+		var c := get_slide_collision(k)
+		if c.get_collider() is CharacterBody3D:
+			return  # un autre perso (le joueur, un ennemi) : pas un obstacle à contourner
+	var up := get_up()
+	var n := get_wall_normal()
+	n = (n - up * n.dot(up)).normalized()
+	var along := n.cross(up).normalized()
+	# Côté de la cible ; une fois parti d'un côté, on le garde (sinon, face au
+	# mur, il hésiterait entre les deux à chaque frame).
+	var to := target.global_position - global_position
+	var side := along.dot(_detour_dir) if _detour_left > 0.0 else along.dot(to)
+	if side < 0.0:
+		along = -along
+	_detour_dir = (along + n * 0.1).normalized()
+	if _detour_left <= 0.0:
+		_detour_left = detour_time
+
+
+## Le chemin droit vers la cible est-il libre (pas de mur) sur les prochains
+## detour_clear_distance m ? Rayon à hauteur du corps, sur la couche monde.
+func _path_clear() -> bool:
+	var up := get_up()
+	var to := target.global_position - global_position
+	to = (to - up * to.dot(up)).normalized()
+	var from := global_position + up * 0.5
+	var query := PhysicsRayQueryParameters3D.create(from, from + to * detour_clear_distance, CollisionLayers.MONDE, [get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+
+func _attack_range() -> float:
+	return data.attack_range if data else 8.0
+
+
+func _get_move_input() -> Vector2:
+	match state:
+		State.APPROCHE, State.CHARGE:
+			return Vector2(0.0, 1.0)
+	return Vector2.ZERO
+
+
+func _get_speed_multiplier() -> float:
+	return charge_speed / maxf(move_speed, 0.01) if state == State.CHARGE else 1.0
+
+
+func _get_turn_angle(delta: float) -> float:
+	var tracking := state == State.APPROCHE or (state == State.ANNONCE \
+			and _state_time < telegraph_time * telegraph_track_ratio)
+	if state == State.APPROCHE and _detour_left > 0.0:
+		return turn_toward(global_position + _detour_dir * 10.0, delta)
+	if target and tracking:
+		return turn_toward(target.global_position, delta)
+	return 0.0
+
+
+## Lueur de l'annonce : 0 = éteinte, 1 = pleine.
+func _set_glow(amount: float) -> void:
+	for mat in _materials:
+		mat.emission_enabled = amount > 0.0
+		mat.emission = telegraph_color
+		mat.emission_energy_multiplier = amount * 3.0

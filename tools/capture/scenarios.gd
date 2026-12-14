@@ -11,6 +11,8 @@ extends RefCounted
 ##   "rotation"          : vitesse de rotation du robot (°/s, + = à gauche), 0 = arrêt
 ##   "regard"            : regard haut / bas de la caméra (°, + = vers le haut)
 ##   "viser"             : true = vise l'ennemi le plus proche en anticipant sa marche
+## Clé "vagues": true = les vraies vagues démarrent (sinon : pas de vagues,
+## 3 cibles errantes, voir tools/tests/banc.gd).
 ##
 ## Pour tester une nouvelle feature : ajouter un scénario ici, puis
 ##   bash tools/protocole.sh capture <nom>
@@ -57,6 +59,25 @@ const SCENARIOS := {
 			[1.3, "regard", -10.0],
 		],
 		"photos": [0.6, 1.2, 1.9],
+	},
+	"vagues": {
+		"description": "Vraies vagues de Mêlée : le joueur reste sur place, vise le plus proche et tire.",
+		"vagues": true,
+		"duree": 20.0,
+		"etapes": [
+			[0.1, "viser", true],
+			[0.5, "appui", "shoot_main"],
+		],
+		"photos": [2.0, 6.0, 10.0, 13.0, 16.0, 19.5],
+	},
+	"melee": {
+		"description": "Vague 1 sans tirer : les Mêlée arrivent, s'annoncent (lueur) et chargent le joueur.",
+		"vagues": true,
+		"duree": 12.0,
+		"etapes": [
+			[0.1, "viser", true],
+		],
+		"photos": [7.0, 8.0, 9.0, 9.5, 10.0, 11.5],
 	},
 	"virage": {
 		"description": "Sprint en tournant : la caméra suit-elle dans le virage ?",
