@@ -8,8 +8,6 @@ extends PlanetWalker
 ##   sprint                    → élan de sprint court (un appui = sprint_duration s)
 ##   shoot_main                → tir principal : une balle jaune (maintenir = rafale)
 ##   shoot_secondary           → tir secondaire : 3 balles en éventail
-## Souris : libre au lancement ; un clic dans la fenêtre la capture (ce clic ne
-## tire pas), Échap ou la perte du focus la rend.
 ## La souris gauche / droite fait tourner le personnage ; haut / bas fait
 ## regarder plus haut ou plus bas, ce qui règle aussi l'angle de tir (regard 0 =
 ## balles à hauteur constante, qui suivent la courbure de la lune). Le viseur
@@ -92,7 +90,6 @@ const BULLET_SCRIPT := preload("res://scripts/bullet.gd")
 @export var camera_max_lag := 8.0
 
 var _mouse_turn := 0.0      # rotation accumulée par la souris depuis le dernier frame
-var _capture_click := false # le clic qui vient de capturer la souris (il ne tire pas)
 var _main_cooldown := 0.0
 var _secondary_cooldown := 0.0
 var _look_pitch := 0.0      # regard haut / bas de la caméra (radians, + = vers le haut)
@@ -114,8 +111,8 @@ var energy := 1.0                 # barre d'énergie du sprint (0 à 1)
 
 func _ready() -> void:
 	super()
-	# La souris n'est PAS capturée au lancement (on garde la main sur l'éditeur) :
-	# un clic dans la fenêtre du jeu la capture, Échap la rend (_unhandled_input).
+	# On "capture" la souris : invisible et bloquée dans la fenêtre, pour tourner librement.
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_cam_stiffness = camera_stiffness
 	var health := get_node_or_null("Health") as Health
 	if health:
@@ -131,22 +128,7 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
-	# Clic dans la fenêtre : on capture la souris (invisible et bloquée, pour
-	# tourner librement). Ce clic-là ne tire pas.
-	if event is InputEventMouseButton and event.pressed and not captured and not _game_over():
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-		_capture_click = true
-		_set_mouse_hint(false)
-		get_viewport().set_input_as_handled()
-		return
-	# Échap : on rend la souris (pour revenir à l'éditeur ou à une autre fenêtre).
-	if event is InputEventKey and event.pressed and not event.echo \
-			and event.keycode == KEY_ESCAPE and captured:
-		_release_mouse()
-		get_viewport().set_input_as_handled()
-		return
-	if event is InputEventMouseMotion and captured:
+	if event is InputEventMouseMotion:
 		_mouse_turn -= event.relative.x * mouse_sensitivity
 		# Souris haut / bas : la caméra regarde plus haut / plus bas.
 		var dy: float = event.relative.y * aim_sensitivity
@@ -271,13 +253,6 @@ func _physics_process(delta: float) -> void:
 	_main_cooldown -= delta
 	_secondary_cooldown -= delta
 
-	# Le clic qui a capturé la souris ne tire pas, jusqu'à ce qu'on le relâche.
-	if _capture_click and not Input.is_action_pressed("shoot_main") \
-			and not Input.is_action_pressed("shoot_secondary"):
-		_capture_click = false
-	if _capture_click:
-		return
-
 	if Input.is_action_pressed("shoot_main") and _main_cooldown <= 0.0:
 		_main_cooldown = main_fire_delay
 		_shoot(0.0, "ArmeGauche", main_damage)  # tir principal = arme du bras gauche
@@ -286,30 +261,6 @@ func _physics_process(delta: float) -> void:
 		_secondary_cooldown = secondary_fire_delay
 		for i in [-1, 0, 1]:
 			_shoot(deg_to_rad(spread_angle_deg) * i, "ArmeDroite", secondary_damage)  # secondaire = bras droit
-
-
-## Rend la souris (visible et libre).
-func _release_mouse() -> void:
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_set_mouse_hint(true)
-
-
-## La fenêtre du jeu perd le focus (clic dans l'éditeur, Alt+Tab) : on rend la souris.
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		_release_mouse()
-
-
-func _game_over() -> bool:
-	var game := get_tree().get_first_node_in_group("game_state")
-	return game != null and game.is_over()
-
-
-## Message « Clic pour jouer » tant que la souris n'est pas capturée.
-func _set_mouse_hint(on: bool) -> void:
-	var hint := get_node_or_null("HUD/Souris") as CanvasItem
-	if hint:
-		hint.visible = on and not _game_over()
 
 
 ## Mort du joueur : la partie est finie (décision §2 du document de conception).

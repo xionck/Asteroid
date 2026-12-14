@@ -12,7 +12,6 @@ var _fails := 0
 
 
 func _ready() -> void:
-	get_tree().node_added.connect(_on_node_added)
 	_test_health()
 	var main := MAIN.instantiate()
 	BANC.prepare(main)
@@ -70,30 +69,6 @@ func _ready() -> void:
 	var shots := int(1.0 / player.main_fire_delay)
 	_check(thp.hp <= 1000.0 - shots + 1, "le tir principal touche un ennemi à 15 m devant (%d touches)" % int(1000.0 - thp.hp))
 
-	# --- Souris : libre au lancement ; le clic qui la capture ne tire pas ---
-	# (sans fenêtre, Godot ne capture jamais vraiment la souris : on vérifie la
-	# logique du joueur, pas la capture elle-même)
-	var hint := player.get_node("HUD/Souris") as CanvasItem
-	_check(Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and hint.visible,
-		"au lancement, la souris reste libre et le message « Clic pour jouer » s'affiche")
-	var bullets_before := _bullets()
-	var click := InputEventMouseButton.new()
-	click.button_index = MOUSE_BUTTON_LEFT
-	click.pressed = true
-	Input.parse_input_event(click)
-	await _frames(20)
-	_check(player._capture_click and not hint.visible and _bullets() == bullets_before,
-		"un clic capture la souris, cache le message et ne tire pas (balles : %d)" % (_bullets() - bullets_before))
-	var release := InputEventMouseButton.new()
-	release.button_index = MOUSE_BUTTON_LEFT
-	release.pressed = false
-	Input.parse_input_event(release)
-	await _frames(3)
-	Input.action_press("shoot_main")
-	await _frames(3)
-	Input.action_release("shoot_main")
-	_check(not player._capture_click and _bullets() > bullets_before, "relâché, le clic suivant tire")
-
 	print("TEST COMBAT : ", "OK" if _fails == 0 else "%d échec(s)" % _fails)
 	get_tree().quit(1 if _fails else 0)
 
@@ -134,17 +109,6 @@ func _check(ok: bool, what: String) -> void:
 	if not ok:
 		_fails += 1
 
-
-var _shots := 0  # balles créées (compteur, voir _on_node_added)
-
-
-func _on_node_added(n: Node) -> void:
-	if n.get_script() == preload("res://scripts/bullet.gd"):
-		_shots += 1
-
-
-func _bullets() -> int:
-	return _shots
 
 func _frames(n: int) -> void:
 	for i in n:
