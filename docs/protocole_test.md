@@ -40,6 +40,12 @@ Code de sortie 0 = tout est bon. Résultats dans `rapports/` (non versionné) :
    Par défaut, tests et scénarios tournent **sans vagues**, avec 3 cibles errantes
    (`tools/tests/banc.gd`) ; un scénario avec `"vagues": true` joue les vraies vagues
    (voir les scénarios « vagues » et « melee »).
+   Par défaut aussi, les objectifs à protéger sont retirés (les ennemis visent alors
+   le joueur, et la partie ne peut pas être perdue par la base) ; un scénario avec
+   `"objectifs": true` les garde (voir « base » et « fin »), comme
+   `BANC.prepare(main, cibles, true)` dans un test. La commande `"detruire"`
+   (`"base"` ou `"robot"`) termine la partie d'un coup. La fin de partie ne met
+   jamais le jeu en pause pendant les tests.
 3. `bash tools/protocole.sh` puis lire `rapports/rapport.md` et les planches.
 4. Après chaque commit : envoyer le rapport et les planches utiles sur le
    téléphone, et mettre à jour le sheet GA_tasks.

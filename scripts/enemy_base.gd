@@ -12,8 +12,10 @@ signal killed(enemy: EnemyBase)
 ## Statistiques du type. Vide = on garde les valeurs de la scène.
 @export var data: EnemyData
 
-var target: Node3D = null   # ce que l'ennemi poursuit (le joueur pour l'instant)
+var target: Node3D = null   # ce que l'ennemi poursuit : un objectif ou un joueur
 var health: Health = null
+var _aggro_player: Node3D = null   # joueur qui l'a touché récemment
+var _aggro_left := 0.0             # temps restant de cette agro (s)
 
 
 func _ready() -> void:
@@ -28,22 +30,66 @@ func _ready() -> void:
 			health.hp = data.max_hp
 	if health:
 		health.died.connect(_on_died)
+		health.damaged.connect(_on_damaged)
 
 
-## Choisit la cible : le joueur vivant le plus proche. Les objectifs à
-## protéger viendront à l'étape 3 de la feuille de route.
+func _physics_process(delta: float) -> void:
+	_aggro_left = maxf(_aggro_left - delta, 0.0)
+	super(delta)
+
+
+## Choisit la cible (docs/conception.md §2) :
+##   1. le joueur qui l'a touché il y a moins de `aggro_time` s ;
+##   2. sinon un joueur à moins de `aggro_range` m ;
+##   3. sinon l'objectif intact le plus proche ;
+##   4. sans objectif (scènes de test), le joueur vivant le plus proche.
 func find_target() -> Node3D:
+	if _aggro_left > 0.0 and is_target_alive(_aggro_player):
+		return _aggro_player
+	var player := _nearest(get_tree().get_nodes_in_group("players"))
+	var aggro := data.aggro_range if data else 12.0
+	if player and global_position.distance_to(player.global_position) <= aggro:
+		return player
+	var objective := _nearest(get_tree().get_nodes_in_group("objectives"))
+	return objective if objective else player
+
+
+## Le plus proche des nœuds encore en vie (ou intacts) de la liste.
+func _nearest(nodes: Array) -> Node3D:
 	var best: Node3D = null
 	var best_d := INF
-	for p in get_tree().get_nodes_in_group("players"):
-		var h := p.get_node_or_null("Health") as Health
-		if h and h.is_dead():
+	for n in nodes:
+		if not is_target_alive(n):
 			continue
-		var d := global_position.distance_to(p.global_position)
+		var d := distance_to_target(n)
 		if d < best_d:
 			best_d = d
-			best = p
+			best = n
 	return best
+
+
+## Vrai si `t` existe encore et n'est ni mort ni détruit.
+func is_target_alive(t: Node) -> bool:
+	if t == null or not is_instance_valid(t) or not t.is_inside_tree():
+		return false
+	var h := t.get_node_or_null("Health") as Health
+	return h == null or not h.is_dead()
+
+
+## Distance (m) jusqu'au bord de `t` : centre à centre pour un perso, au bord du
+## bâtiment pour un objectif (qui a get_radius()).
+func distance_to_target(t: Node3D = target) -> float:
+	if t == null:
+		return INF
+	var r: float = t.get_radius() if t.has_method("get_radius") else 0.0
+	return maxf(global_position.distance_to(t.global_position) - r, 0.0)
+
+
+## Touché par un joueur : il se tourne vers lui pendant `aggro_time` s.
+func _on_damaged(_amount: float, source: Node) -> void:
+	if source is Node3D and source.is_in_group("players"):
+		_aggro_player = source
+		_aggro_left = data.aggro_time if data else 5.0
 
 
 ## Angle (radians, + = vers la gauche) entre notre avant et la direction de

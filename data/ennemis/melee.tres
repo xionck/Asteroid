@@ -14,3 +14,5 @@ attack_range = 8.0
 attack_cooldown = 6.0
 score = 10
 color = Color(0.55, 1, 0.1, 1)
+aggro_range = 12.0
+aggro_time = 5.0

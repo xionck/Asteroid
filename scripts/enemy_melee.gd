@@ -34,11 +34,19 @@ enum State { CHERCHE_CIBLE, APPROCHE, ANNONCE, CHARGE, RECUPERE }
 ## chemin soit libre sur `detour_clear_distance` m, au plus `detour_time` s.
 @export var detour_time := 3.0
 @export var detour_clear_distance := 6.0
+## Pendant l'approche, il réévalue sa cible toutes les `retarget_interval` s.
+@export var retarget_interval := 0.5
+## Contre un bâtiment, chacun vise un point du bord tiré au hasard à ±N° de
+## son côté d'arrivée : ils se répartissent autour au lieu de faire la queue.
+@export var approach_spread_deg := 70.0
 
 var state := State.CHERCHE_CIBLE
 var _state_time := 0.0
 var _has_hit := false
 var _cooldown_left := 0.0         # temps avant de pouvoir réattaquer (s)
+var _retarget_left := 0.0         # temps avant de réévaluer la cible (s)
+var _aim_owner: Node3D = null     # objectif pour lequel _aim_dir a été tiré
+var _aim_dir := Vector3.ZERO      # côté du bâtiment visé (monde, depuis son centre)
 var _visual: Node3D = null
 var _materials: Array[StandardMaterial3D] = []
 var _detour_dir := Vector3.ZERO   # direction du contournement (monde)
@@ -84,19 +92,25 @@ func _set_state(s: State) -> void:
 func _update_state(delta: float) -> void:
 	_state_time += delta
 	_cooldown_left = maxf(_cooldown_left - delta, 0.0)
-	if target != null and not is_instance_valid(target):
-		target = null
+	if target != null and not is_target_alive(target):
+		target = null  # joueur mort ou objectif détruit : on en cherche un autre
 	match state:
 		State.CHERCHE_CIBLE:
 			target = find_target()
 			if target:
 				_set_state(State.APPROCHE)
 		State.APPROCHE:
+			# Réévalue la cible de temps en temps : un joueur qui s'approche ou
+			# qui tire attire l'ennemi (agro), sinon il va vers un objectif.
+			_retarget_left -= delta
+			if _retarget_left <= 0.0:
+				_retarget_left = retarget_interval
+				target = find_target()
 			_update_detour(delta)
 			if target == null:
 				_set_state(State.CHERCHE_CIBLE)
 			elif _cooldown_left <= 0.0 and _in_range() \
-					and absf(angle_to_point(target.global_position)) <= deg_to_rad(attack_angle_deg):
+					and absf(angle_to_point(_aim_point())) <= deg_to_rad(attack_angle_deg):
 				_set_state(State.ANNONCE)
 		State.ANNONCE:
 			var t := _state_time / maxf(telegraph_time, 0.01)
@@ -107,7 +121,7 @@ func _update_state(delta: float) -> void:
 				_set_state(State.CHARGE)
 		State.CHARGE:
 			if target and not _has_hit \
-					and global_position.distance_to(target.global_position) <= hit_reach:
+					and (distance_to_target() <= hit_reach or _bumped_into_target()):
 				_has_hit = true
 				var hurtbox := target.get_node_or_null("Hurtbox") as Hurtbox
 				if hurtbox:
@@ -129,6 +143,8 @@ func _update_detour(delta: float) -> void:
 			_detour_left = 0.0
 	if target == null or not is_on_wall():
 		return
+	if _bumped_into_target():
+		return  # c'est le bâtiment visé : on l'attaque, on ne le contourne pas
 	for k in get_slide_collision_count():
 		var c := get_slide_collision(k)
 		if c.get_collider() is CharacterBody3D:
@@ -139,7 +155,7 @@ func _update_detour(delta: float) -> void:
 	var along := n.cross(up).normalized()
 	# Côté de la cible ; une fois parti d'un côté, on le garde (sinon, face au
 	# mur, il hésiterait entre les deux à chaque frame).
-	var to := target.global_position - global_position
+	var to := _aim_point() - global_position
 	var side := along.dot(_detour_dir) if _detour_left > 0.0 else along.dot(to)
 	if side < 0.0:
 		along = -along
@@ -152,7 +168,7 @@ func _update_detour(delta: float) -> void:
 ## detour_clear_distance m ? Rayon à hauteur du corps, sur la couche monde.
 func _path_clear() -> bool:
 	var up := get_up()
-	var to := target.global_position - global_position
+	var to := _aim_point() - global_position
 	to = (to - up * to.dot(up)).normalized()
 	var from := global_position + up * 0.5
 	var query := PhysicsRayQueryParameters3D.create(from, from + to * detour_clear_distance, CollisionLayers.MONDE, [get_rid()])
@@ -164,8 +180,17 @@ func _attack_range() -> float:
 
 
 func _in_range() -> bool:
-	return target != null \
-			and global_position.distance_to(target.global_position) <= _attack_range()
+	return target != null and distance_to_target() <= _attack_range()
+
+
+## A-t-il heurté la cible ce frame (le bâtiment d'un objectif) ?
+func _bumped_into_target() -> bool:
+	if target == null or not target.has_method("owns_body"):
+		return false
+	for k in get_slide_collision_count():
+		if target.owns_body(get_slide_collision(k).get_collider()):
+			return true
+	return false
 
 
 func _get_move_input() -> Vector2:
@@ -190,7 +215,7 @@ func _get_turn_angle(delta: float) -> float:
 	if state == State.APPROCHE and _detour_left > 0.0:
 		return turn_toward(global_position + _detour_dir * 10.0, delta)
 	if target and tracking:
-		return turn_toward(target.global_position, delta)
+		return turn_toward(_aim_point(), delta)
 	return 0.0
 
 
@@ -200,3 +225,19 @@ func _set_glow(amount: float) -> void:
 		mat.emission_enabled = amount > 0.0
 		mat.emission = telegraph_color
 		mat.emission_energy_multiplier = amount * 3.0
+
+
+## Point visé : le centre d'un perso, ou un point du bord d'un bâtiment
+## (objectif), propre à cet ennemi et tiré quand il choisit ce bâtiment.
+func _aim_point() -> Vector3:
+	if target == null:
+		return global_position
+	if not target.has_method("get_radius"):
+		return target.global_position
+	var up: Vector3 = target.global_basis.y
+	if _aim_owner != target:
+		_aim_owner = target
+		var from := global_position - target.global_position
+		from = (from - up * from.dot(up)).normalized()
+		_aim_dir = from.rotated(up, deg_to_rad(randf_range(-approach_spread_deg, approach_spread_deg)))
+	return target.global_position + _aim_dir * target.get_radius()

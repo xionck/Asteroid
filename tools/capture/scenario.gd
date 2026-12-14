@@ -40,8 +40,9 @@ func _ready() -> void:
 	_sc = SCENARIOS.SCENARIOS[_name]
 	seed(1)  # même hasard à chaque fois (points d'apparition, vitesses) : captures comparables
 	_main = MAIN.instantiate()
-	# Sans vagues (et avec les cibles errantes), sauf pour les scénarios « vagues ».
-	BANC.prepare(_main, not _sc.get("vagues", false))
+	# Sans vagues (et avec les cibles errantes), sauf pour les scénarios « vagues » ;
+	# sans objectifs à protéger, sauf pour les scénarios « objectifs ».
+	BANC.prepare(_main, not _sc.get("vagues", false), _sc.get("objectifs", false))
 	if _sc.get("vagues", false):
 		_main.get_node("WaveManager").autostart = true
 	add_child(_main)
@@ -90,6 +91,12 @@ func _apply(step: Array) -> void:
 			_turn_rate = step[2]
 		"viser":
 			_aim_enemy = step[2]
+		"detruire":
+			if step[2] == "robot":
+				_player.get_node("Health").take_damage(100000.0)
+			else:
+				for o in get_tree().get_nodes_in_group("objectives"):
+					o.health.take_damage(100000.0)
 		"regard":
 			_player.set("_look_pitch", deg_to_rad(step[2]))
 		_:
@@ -108,8 +115,13 @@ func _status() -> String:
 	var cible := "  viseur SUR CIBLE" if _player._aim_on_target else ""
 	var hp: float = _player.get_node("Health").hp
 	var enemies := get_tree().get_nodes_in_group("enemies").size()
-	return "%s  t=%.2f s%s\n%.1f m/s  %s  caméra -%.1f m\nPV %d  ennemis %d%s" % [
-		_name, _t, sprint, horiz, sol, lag, int(hp), enemies, cible]
+	var base := ""
+	for o in get_tree().get_nodes_in_group("objectives"):
+		base += " %d" % int(o.health.hp)
+	if base != "":
+		base = "  base" + base
+	return "%s  t=%.2f s%s\n%.1f m/s  %s  caméra -%.1f m\nPV %d  ennemis %d%s%s" % [
+		_name, _t, sprint, horiz, sol, lag, int(hp), enemies, base, cible]
 
 
 func _take_photo() -> void:

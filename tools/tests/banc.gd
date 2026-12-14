@@ -2,8 +2,12 @@ extends RefCounted
 ## Banc de test : prépare la scène Main pour les tests, mesures et captures.
 ## À appeler entre MAIN.instantiate() et add_child(main).
 ##   - les vagues ne démarrent pas (résultats reproductibles) ;
+##   - la fin de partie ne met pas le jeu en pause ;
 ##   - avec `cibles`, on ajoute 3 cibles errantes (enemy.tscn), aux places des
-##     anciens ennemis de test : Enemy, Enemy2 et Enemy3.
+##     anciens ennemis de test : Enemy, Enemy2 et Enemy3 ;
+##   - sans `objectifs`, on retire les objectifs à protéger : les ennemis
+##     visent alors le joueur (comme avant l'étape 3), et la base ne peut pas
+##     être détruite.
 
 const ERRANT := preload("res://scenes/enemy.tscn")
 const CIBLES := {
@@ -13,10 +17,18 @@ const CIBLES := {
 }
 
 
-static func prepare(main: Node, cibles := true) -> void:
+static func prepare(main: Node, cibles := true, objectifs := false) -> void:
 	var waves := main.get_node_or_null("WaveManager")
 	if waves:
 		waves.autostart = false
+	var game := main.get_node_or_null("GameState")
+	if game:
+		game.pause_on_end = false
+	if not objectifs:
+		var objs := main.get_node_or_null("Objectifs")
+		if objs:
+			main.remove_child(objs)
+			objs.free()
 	if not cibles:
 		return
 	for n in CIBLES:

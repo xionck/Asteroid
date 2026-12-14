@@ -16,6 +16,8 @@ signal enemies_left_changed(count: int)
 @export var break_time := 5.0            ## répit entre deux vagues (s)
 ## Distance minimale au joueur d'un point d'apparition choisi au hasard (m).
 @export var min_spawn_distance := 40.0
+## Distance minimale à un objectif (m) : on n'apparaît pas au pied de la base.
+@export var min_objective_distance := 25.0
 ## Le point est tiré au hasard parmi les N plus proches du joueur au-delà de
 ## min_spawn_distance : les ennemis arrivent vite, mais pas toujours du même côté.
 @export var spawn_choice_count := 3
@@ -144,6 +146,9 @@ func _pick_point(index: int) -> Node3D:
 	if player == null:
 		return points[randi() % points.size()]
 	var pp := player.global_position
+	var ok := points.filter(func(p): return _far_from_objectives(p.global_position))
+	if not ok.is_empty():
+		points.assign(ok)
 	var far := points.filter(func(p): return p.global_position.distance_to(pp) >= min_spawn_distance)
 	if far.is_empty():
 		far = points.duplicate()
@@ -151,3 +156,10 @@ func _pick_point(index: int) -> Node3D:
 		return far[0]
 	far.sort_custom(func(a, b): return a.global_position.distance_to(pp) < b.global_position.distance_to(pp))
 	return far[randi() % mini(maxi(spawn_choice_count, 1), far.size())]
+
+
+func _far_from_objectives(pos: Vector3) -> bool:
+	for o in get_tree().get_nodes_in_group("objectives"):
+		if (o as Node3D).global_position.distance_to(pos) < min_objective_distance:
+			return false
+	return true

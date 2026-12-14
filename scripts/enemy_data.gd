@@ -16,3 +16,8 @@ extends Resource
 @export var attack_cooldown := 0.8        ## délai minimal entre deux attaques (s), compté depuis le début de la charge
 @export var score := 10                   ## points rapportés quand il meurt
 @export var color := Color(0.55, 1.0, 0.1) ## couleur d'identification du type
+## Ciblage (docs/conception.md §2) : il attaque l'objectif le plus proche, mais
+## se tourne vers un joueur qui passe à moins de `aggro_range` m…
+@export var aggro_range := 12.0
+## …ou qui vient de le toucher : il le poursuit alors pendant `aggro_time` s.
+@export var aggro_time := 5.0

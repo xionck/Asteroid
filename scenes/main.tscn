@@ -9,6 +9,10 @@
 [ext_resource type="Script" path="res://scripts/wave_data.gd" id="10_wavedata"]
 [ext_resource type="PackedScene" uid="uid://c8kafykrbdb5d" path="res://assets/planet/lune.glb" id="3_lune"]
 [ext_resource type="PackedScene" path="res://scenes/decor.tscn" id="4_decor"]
+[ext_resource type="PackedScene" path="res://scenes/objective.tscn" id="11_objectif"]
+[ext_resource type="Script" path="res://scripts/game_state.gd" id="12_game"]
+[ext_resource type="Script" path="res://scripts/objectives_hud.gd" id="13_objhud"]
+[ext_resource type="Script" path="res://scripts/end_screen.gd" id="14_fin"]
 
 [sub_resource type="Environment" id="Env"]
 background_mode = 1
@@ -30,6 +34,20 @@ transform = Transform3D(4, 0, 0, 0, 4, 0, 0, 0, 4, 0, 0, 0)
 [node name="Lune" parent="Planet" unique_id=556727405 instance=ExtResource("3_lune")]
 
 [node name="Decor" parent="." instance=ExtResource("4_decor")]
+
+[node name="Objectifs" type="Node3D" parent="."]
+
+[node name="Habitat" parent="Objectifs" groups=["objectives"] instance=ExtResource("11_objectif")]
+building = NodePath("../../Decor/Structures/module_habitat_01")
+display_name = "Habitat"
+
+[node name="Dome" parent="Objectifs" groups=["objectives"] instance=ExtResource("11_objectif")]
+building = NodePath("../../Decor/Structures/dome_01")
+display_name = "Dôme"
+
+[node name="Antenne" parent="Objectifs" groups=["objectives"] instance=ExtResource("11_objectif")]
+building = NodePath("../../Decor/Structures/tour_antenne_01")
+display_name = "Antenne"
 
 [node name="Player" parent="." unique_id=599169873 instance=ExtResource("1_player")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 80.91049, 0)
@@ -101,3 +119,16 @@ theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 28
 script = ExtResource("9_wavehud")
+
+[node name="Objectifs" type="Control" parent="HUDVagues"]
+mouse_filter = 2
+script = ExtResource("13_objhud")
+
+[node name="GameState" type="Node" parent="." groups=["game_state"]]
+script = ExtResource("12_game")
+
+[node name="HUDFin" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="Fin" type="Control" parent="HUDFin"]
+script = ExtResource("14_fin")

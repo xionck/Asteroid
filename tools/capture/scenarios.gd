@@ -13,6 +13,9 @@ extends RefCounted
 ##   "viser"             : true = vise l'ennemi le plus proche en anticipant sa marche
 ## Clé "vagues": true = les vraies vagues démarrent (sinon : pas de vagues,
 ## 3 cibles errantes, voir tools/tests/banc.gd).
+## Clé "objectifs": true = les objectifs à protéger restent (sinon ils sont
+## retirés et les ennemis visent le joueur).
+##   "detruire"          : "base" (tous les objectifs) ou "robot" : fin de partie
 ##
 ## Pour tester une nouvelle feature : ajouter un scénario ici, puis
 ##   bash tools/protocole.sh capture <nom>
@@ -78,6 +81,26 @@ const SCENARIOS := {
 			[0.1, "viser", true],
 		],
 		"photos": [7.0, 8.0, 9.0, 9.5, 10.0, 11.5],
+	},
+	"base": {
+		"description": "Vraies vagues avec la base : le robot, immobile et dos à la base, ne tire pas ; les Mêlée attaquent les objectifs (HUD, flèche d'alerte).",
+		"vagues": true,
+		"objectifs": true,
+		"duree": 30.0,
+		"etapes": [
+			[0.1, "rotation", 90.0],
+			[2.0, "rotation", 0.0],
+		],
+		"photos": [6.0, 10.0, 14.0, 18.0, 24.0, 29.5],
+	},
+	"fin": {
+		"description": "Écran de fin : la base est détruite d'un coup à 1 s (défaite).",
+		"objectifs": true,
+		"duree": 3.0,
+		"etapes": [
+			[1.0, "detruire", "base"],
+		],
+		"photos": [0.5, 1.5, 2.9],
 	},
 	"virage": {
 		"description": "Sprint en tournant : la caméra suit-elle dans le virage ?",

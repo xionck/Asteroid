@@ -42,7 +42,7 @@ joueur met fin à la partie, pas de réapparition).
 Victoire : survivre à la dernière vague / tuer le boss.
 ```
 
-### Objectifs à protéger — **Décidé** (principe), détails **Proposé**
+### Objectifs à protéger — **Décidé** (principe), **Fait** (étape 3), valeurs **Proposé**
 
 - Bâtiments de la base lunaire déjà présents (`module_habitat`, `dome`, `tour_antenne`,
   `panneau_solaire`…) : certains deviennent des **objectifs** avec des PV.
@@ -50,6 +50,37 @@ Victoire : survivre à la dernière vague / tuer le boss.
   proche et les gêne (agro).
 - Indicateur HUD : PV de chaque objectif + flèche ou marqueur à l'écran quand l'un d'eux
   est attaqué hors champ.
+- **Fait** : `scenes/objective.tscn` + `scripts/objective.gd` (nœuds `Objectifs/…` de
+  `main.tscn`). Chaque objectif s'accroche à un bâtiment de `decor.tscn` (généré par
+  `props.py`, donc jamais modifié à la main), se place dessus et règle sa Hurtbox
+  (couche objectifs) à sa taille. Les balles du joueur ne le touchent pas. Touché, il
+  s'éclaire en rouge ; détruit, il s'assombrit et ne reçoit plus de coups.
+- **Proposé** (valeurs d'essai) : 3 objectifs, **Habitat**, **Dôme** et **Antenne**,
+  300 PV chacun (30 frappes de Mêlée).
+- **Ciblage — Fait** (`enemy_base.gd`, valeurs dans `EnemyData`), dans l'ordre :
+  1. le joueur qui l'a touché il y a moins de 5 s (`aggro_time`) ;
+  2. un joueur à moins de 12 m (`aggro_range`) ;
+  3. sinon l'objectif intact le plus proche (distance mesurée au bord du bâtiment).
+  Pendant l'approche, il réévalue sa cible toutes les 0,5 s. Contre un bâtiment, chaque
+  Mêlée vise un point du bord tiré à ±70° de son côté d'arrivée : ils se répartissent
+  autour au lieu de faire la queue derrière le premier.
+- **HUD — Fait** (`objectives_hud.gd`) : en haut à droite, nom et barre de PV de chaque
+  objectif (clignote en rouge 2,5 s après un coup, « détruit » ensuite) ; flèche rouge
+  au bord de l'écran vers un objectif attaqué hors champ. Barre de vie du robot en bas
+  à gauche, au-dessus de l'énergie (`hp_bar.gd`).
+- Les points d'apparition à moins de 25 m d'un objectif ne sont pas utilisés.
+
+### Fin de partie — **Fait** (étape 3)
+
+`scripts/game_state.gd`, nœud `GameState` de `main.tscn` (groupe `game_state`) :
+
+- **Victoire** : la dernière vague est repoussée.
+- **Défaite** : le robot meurt, ou tous les objectifs sont détruits.
+- À la fin, plus aucune vague ne part ; l'écran de fin (`end_screen.gd`) affiche
+  « VICTOIRE » ou « DÉFAITE », la raison, et « Rejouer » (bouton, Entrée ou R : la
+  scène est rechargée). Le jeu se met en pause 2 s après.
+- **Décidé** : un nœud du niveau plutôt qu'un autoload (comme prévu au §10) : son état
+  repart de zéro quand on rejoue, et les scènes de test sans partie n'en ont pas.
 
 ### Vagues — **Décidé**
 
@@ -64,8 +95,7 @@ Victoire : survivre à la dernière vague / tuer le boss.
   plus de 40 m (en éventail de 3 m). La vague finit quand tous ses ennemis sont morts,
   puis répit. HUD en haut : « Vague 2 / 3 — 5 ennemis », compte à rebours du répit.
 - **Proposé** (valeurs d'essai) : 3 vagues de Mêlée (4, 7 puis 10), première après 3 s,
-  répit 5 s. Après la dernière : « Toutes les vagues sont repoussées ! » (la victoire
-  et la défaite viendront avec les objectifs, étape 3).
+  répit 5 s. Après la dernière : victoire (voir Fin de partie).
 
 ---
 
@@ -148,7 +178,7 @@ Forme provisoire : corps vert acide aplati et deux pinces violettes (primitives 
 
 | Phase | Comportement | Valeurs |
 |---|---|---|
-| Approche | Court vers le joueur le plus proche ; bloqué par un rocher ou un bâtiment, il longe l'obstacle du côté du joueur jusqu'à ce que le chemin soit libre sur 6 m | 10 m/s ±10 % par ennemi, rotation 3 rad/s |
+| Approche | Court vers sa cible (objectif ou joueur, voir §2 Ciblage) ; bloqué par un rocher ou un bâtiment, il longe l'obstacle du côté de sa cible jusqu'à ce que le chemin soit libre sur 6 m | 10 m/s ±10 % par ennemi, rotation 3 rad/s |
 | Annonce (télégraphe) | À 8 m, s'arrête, gonfle (×1,2) et clignote en blanc ; vise le joueur pendant la première moitié, puis sa direction se fige | 0,5 s |
 | Charge | Bond en ligne droite ; frappe une fois au contact (centres à moins de 1,8 m) | 20 m/s, 0,6 s max, 10 dégâts |
 | Récupère | Immobile après la charge, touchée ou ratée : le moment de le punir | 3 s (`recover_time`) |
@@ -350,7 +380,8 @@ docs/     ce document
 | `Hurtbox` (`Area3D`, **existe**) | Reçoit les projectiles et les attaques, relaie vers `Health`. Sur la couche de son propriétaire ; les balles ignorent les corps des persos et ne touchent que les Hurtbox (et le monde). |
 | `enemy_base.gd` + `EnemyData` (**existent**) | Base commune des 4 types d'ennemis (§5) : stats, PV, cible, rotation vers la cible, mort (signal `killed`). |
 | `WaveManager` (**existe**) | Lit les `WaveData`, fait apparaître les ennemis, signale le début et la fin des vagues. |
-| `GameState` (autoload) | Score, vague courante, état des objectifs, victoire ou défaite. |
+| `GameState` (nœud de `main.tscn`, **existe**) | Victoire ou défaite, objectifs restants ; plus tard le score. |
+| `Objective` (**existe**) | Objectif à protéger accroché à un bâtiment du décor : PV, Hurtbox, signal `destroyed`. |
 | `Events` (autoload, bus de signaux) | `enemy_killed`, `objective_damaged`… pour découpler le HUD et les effets. |
 | `Ability` | Base des pouvoirs (§4). |
 | `ProjectilePool` | Réutilise les balles au lieu de faire `instantiate()` / `queue_free()` en continu. |
@@ -419,7 +450,7 @@ docs/     ce document
 
 1. **Combat de base** : `Health` / `Hurtbox`, dégâts des balles, mort de l'ennemi, HUD des PV.
 2. ~~**Ennemi Mêlée** + `WaveManager` simple → première boucle jouable.~~ **Fait.**
-3. **Objectifs** à protéger + conditions de victoire et de défaite.
+3. ~~**Objectifs** à protéger + conditions de victoire et de défaite.~~ **Fait.**
 4. Ennemis **Tireur**, **Spray**, **AOE**.
 5. **Pouvoirs** (bouclier, trace brûlante, sprint amélioré).
 6. **Structures ennemies** de buff.
