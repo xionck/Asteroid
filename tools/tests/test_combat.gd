@@ -46,6 +46,27 @@ func _ready() -> void:
 		await _frames(15)
 	_check(not is_instance_valid(enemy), "l'ennemi meurt à 0 PV et disparaît")
 
+	# Le vrai tir principal (touche, canon du bras gauche, viseur) touche un
+	# ennemi immobile placé pile devant le joueur, à 15 m.
+	var target := main.get_node("Enemy3")
+	target.set_physics_process(false)
+	var thp: Health = target.get_node("Health")
+	thp.max_hp = 1000.0
+	thp.hp = 1000.0
+	var center := planet.global_position
+	var up: Vector3 = player.get_up()
+	var axis := up.cross(player._shot_direction(player.global_position)).normalized()
+	var rel: Vector3 = player.global_position - center
+	target.global_position = center + rel.rotated(axis, 15.0 / rel.length())
+	await _frames(5)
+	_check(player._aim_on_target, "le viseur est sur l'ennemi placé devant")
+	Input.action_press("shoot_main")
+	await _frames(60)
+	Input.action_release("shoot_main")
+	await _frames(30)
+	var shots := int(1.0 / player.main_fire_delay)
+	_check(thp.hp <= 1000.0 - shots + 1, "le tir principal touche un ennemi à 15 m devant (%d touches)" % int(1000.0 - thp.hp))
+
 	print("TEST COMBAT : ", "OK" if _fails == 0 else "%d échec(s)" % _fails)
 	get_tree().quit(1 if _fails else 0)
 

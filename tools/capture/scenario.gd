@@ -20,6 +20,7 @@ var _t := 0.0
 var _next_step := 0
 var _next_photo := 0
 var _turn_rate := 0.0  # °/s
+var _aim_enemy := false  # tourner vers l'ennemi le plus proche
 var _photos: Array[Image] = []
 var _player: Node
 var _main: Node
@@ -59,7 +60,9 @@ func _physics_process(delta: float) -> void:
 	while _next_step < steps.size() and steps[_next_step][0] <= _t:
 		_apply(steps[_next_step])
 		_next_step += 1
-	if _turn_rate != 0.0:
+	if _aim_enemy:
+		_player.set("_mouse_turn", _turn_to_enemy(delta))
+	elif _turn_rate != 0.0:
 		_player.set("_mouse_turn", deg_to_rad(_turn_rate) * delta)
 	_hud.text = _status()
 	var photos: Array = _sc["photos"]
@@ -79,6 +82,8 @@ func _apply(step: Array) -> void:
 			Input.action_release(step[2])
 		"rotation":
 			_turn_rate = step[2]
+		"viser":
+			_aim_enemy = step[2]
 		"regard":
 			_player.set("_look_pitch", deg_to_rad(step[2]))
 		_:
@@ -94,10 +99,11 @@ func _status() -> String:
 	var lag: float = _player.get_node("Camera3D").global_position.distance_to(target.origin)
 	var sol := "au sol" if _player.is_on_floor() else "en l'air"
 	var sprint := "  SPRINT" if _player._sprint_left > 0.0 else ""
+	var cible := "  viseur SUR CIBLE" if _player._aim_on_target else ""
 	var hp: float = _player.get_node("Health").hp
 	var enemies := get_tree().get_nodes_in_group("enemies").size()
-	return "%s  t=%.2f s%s\n%.1f m/s  %s  caméra -%.1f m\nPV %d  ennemis %d" % [
-		_name, _t, sprint, horiz, sol, lag, int(hp), enemies]
+	return "%s  t=%.2f s%s\n%.1f m/s  %s  caméra -%.1f m\nPV %d  ennemis %d%s" % [
+		_name, _t, sprint, horiz, sol, lag, int(hp), enemies, cible]
 
 
 func _take_photo() -> void:
@@ -126,3 +132,22 @@ func _finish() -> void:
 	sheet.save_png(path)
 	print("PLANCHE : ", path)
 	get_tree().quit()
+
+
+## Rotation de ce frame pour faire face à l'ennemi le plus proche (180 °/s max).
+func _turn_to_enemy(delta: float) -> float:
+	var up: Vector3 = _player.get_up()
+	var best: Node3D = null
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if best == null or _player.global_position.distance_to(e.global_position) \
+				< _player.global_position.distance_to(best.global_position):
+			best = e
+	if best == null:
+		return 0.0
+	var fwd: Vector3 = -_player.global_basis.z
+	fwd = (fwd - up * fwd.dot(up)).normalized()
+	var to: Vector3 = best.global_position - _player.global_position
+	to = (to - up * to.dot(up)).normalized()
+	var err := atan2(up.dot(fwd.cross(to)), fwd.dot(to))
+	var m := deg_to_rad(180.0) * delta
+	return clampf(err, -m, m)

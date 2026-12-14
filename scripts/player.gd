@@ -59,6 +59,9 @@ const BULLET_SCRIPT := preload("res://scripts/bullet.gd")
 ## Longueur d'un segment du tracé de la trajectoire pour le viseur (m) : plus
 ## petit = plus précis, plus coûteux.
 @export var aim_trace_step := 1.0
+## En dessous de cette distance (m) au point visé, les balles partent droit
+## devant au lieu de converger (évite de tirer en travers quand on vise à ses pieds).
+@export var aim_converge_min_distance := 3.0
 ## Point autour duquel la caméra tourne quand on regarde haut / bas (local au joueur).
 @export var aim_camera_pivot := Vector3(0, 0.5, 0)
 
@@ -81,6 +84,7 @@ var _secondary_cooldown := 0.0
 var _look_pitch := 0.0      # regard haut / bas de la caméra (radians, + = vers le haut)
 var _aim_pitch := 0.0       # angle de tir des armes vers le point visé (radians)
 var _aim_point := Vector3.ZERO  # point visé (monde) : là où pointe le viseur
+var _aim_on_target := false      # le viseur est sur un ennemi ou une structure ennemie
 var _camera_rest := Transform3D.IDENTITY  # position de départ de la caméra
 var _cam_pos := Vector3.ZERO      # position de la caméra (monde), au bout de l'élastique
 var _cam_vel := Vector3.ZERO
@@ -219,12 +223,12 @@ func _on_died(_source: Node) -> void:
 
 
 ## Tire une balle depuis l'arme `weapon_slot` du robot ("ArmeGauche" ou
-## "ArmeDroite"), droit devant avec l'angle de tir actuel, tournée de `angle`
-## (radians) vers la gauche.
+## "ArmeDroite"), vers le point visé avec l'angle de tir actuel, tournée de
+## `angle` (radians) vers la gauche.
 func _shoot(angle: float, weapon_slot: String, damage: float) -> void:
 	var start := _muzzle_position(weapon_slot)
 	var up := (start - planet.global_position).normalized()
-	var forward := _shot_direction(start).rotated(up, angle)
+	var forward := _converge_direction(start).rotated(up, angle)
 
 	# Taille : 15 % de la hauteur du joueur (lue dans sa forme de collision).
 	var player_height := 2.0
@@ -254,8 +258,30 @@ func _muzzle_position(weapon_slot: String) -> Vector3:
 	return global_position - global_basis.z * 0.8
 
 
-## Direction de départ d'une balle tirée depuis `start` : l'avant du joueur,
-## à plat sur la lune (tangente à la surface en `start`).
+## Direction de départ d'une balle tirée depuis `start` (un canon, sur le côté
+## du robot) : vers le point visé, à plat sur la lune. Les balles des deux bras
+## convergent ainsi sur le viseur au lieu de filer parallèlement à ~1 m du
+## centre (elles frôlaient un ennemi pile devant). Sur une sphère, la direction
+## de l'écart projetée sur le plan tangent suit le grand cercle vers la cible.
+func _converge_direction(start: Vector3) -> Vector3:
+	var up := (start - planet.global_position).normalized()
+	var to := _aim_point - start
+	to -= up * to.dot(up)
+	if to.length() < aim_converge_min_distance:
+		return _shot_direction(start)
+	return to.normalized()
+
+
+## Point de départ du tracé du viseur : le canon `weapon_slot` ramené dans
+## l'axe du robot (même hauteur, plus d'écart sur le côté).
+func _aim_origin(weapon_slot: String) -> Vector3:
+	var muzzle := _muzzle_position(weapon_slot)
+	var up := (muzzle - planet.global_position).normalized()
+	var side := up.cross(_shot_direction(muzzle)).normalized()
+	return muzzle - side * (muzzle - global_position).dot(side)
+
+
+## Avant du joueur à plat sur la lune (tangente à la surface en `start`).
 func _shot_direction(start: Vector3) -> Vector3:
 	var up := (start - planet.global_position).normalized()
 	var fwd := -global_basis.z
@@ -341,11 +367,11 @@ func _update_aim() -> void:
 		return
 	_aim_pitch = clampf(_look_pitch * aim_look_gain, deg_to_rad(aim_min_deg), deg_to_rad(aim_max_deg))
 	var end := []
-	var hit := _trace_shot(_muzzle_position("ArmeGauche"), _aim_pitch, end)
-	var on_target := false
+	var hit := _trace_shot(_aim_origin("ArmeGauche"), _aim_pitch, end)
+	_aim_on_target = false
 	if hit:
 		_aim_point = hit.position
-		on_target = hit.collider.is_in_group("enemies") or hit.collider.is_in_group("enemy_structures")
+		_aim_on_target = hit.collider.is_in_group("enemies") or hit.collider.is_in_group("enemy_structures")
 	else:
 		_aim_point = end[0]
 
@@ -362,4 +388,4 @@ func _update_aim() -> void:
 		var screen := size * 0.5
 		if not cam.is_position_behind(_aim_point):
 			screen = cam.unproject_position(_aim_point).clamp(Vector2.ZERO, size)
-		viseur.show_at(screen, on_target)
+		viseur.show_at(screen, _aim_on_target)
