@@ -67,11 +67,12 @@ Victoire : survivre à la dernière vague / tuer le boss.
 
 | Élément | Où | Paramètres clés |
 |---|---|---|
-| Gravité vers le centre de la lune, marche sur la sphère ; renforcée à grande vitesse (compense la courbure + `sprint_extra_gravity`) pour ne pas s'envoler au sprint | `scripts/planet_walker.gd` `_get_gravity()`, redéfinie dans `player.gd` | `gravity_strength` 20, `move_speed` 8, `strafe_speed` 6, `sprint_extra_gravity` 20 |
+| Gravité vers le centre de la lune, marche sur la sphère ; renforcée à grande vitesse (compense la courbure + `sprint_extra_gravity`) pour ne pas s'envoler au sprint | `scripts/planet_walker.gd` `_get_gravity()`, redéfinie dans `player.gd` | `gravity_strength` 20, `move_speed` 9,2 (réglé dans `player.tscn`), `strafe_speed` 6, `sprint_extra_gravity` 20 |
 | Inertie (accélération, freinage, contrôle en l'air) | `planet_walker.gd` | `acceleration` 20, `deceleration` 25, `air_control` 0.4 |
 | Élan sur les rebords (on décolle en haut d'une pente) | `planet_walker.gd` | `slope_launch` 1.0 |
 | Visuel qui épouse la pente | `planet_walker.gd` | `slope_footprint`, `slope_max_tilt_deg` |
-| Saut, sprint, tir principal en rafale, tir secondaire en éventail | `scripts/player.gd` | `jump_speed` 10, `sprint_multiplier` 5, `sprint_duration` 0.3 s |
+| Saut, sprint, tir principal en rafale, tir secondaire en éventail | `scripts/player.gd` | `jump_speed` 10, `sprint_multiplier` 5, `sprint_duration` 0.3 s, `sprint_end_brake_time` 0.25 s |
+| Barre d'énergie du sprint, en bas à gauche : un trait marque le seuil d'un sprint, clignote en rouge si un sprint est refusé | `scripts/energy_bar.gd` (nœud `HUD/Energie` du joueur) | `sprint_energy_cost` 0.5, `sprint_recharge_time` 20 s (dans `player.gd`) |
 | Visée : le regard haut / bas règle l'angle de tir (0 = balle à hauteur constante) ; le viseur s'affiche où la trajectoire courbe touche (tracée depuis l'axe du robot), les balles des deux bras convergent sur ce point, bras qui suivent | `player.gd` `_update_aim()`, `_trace_shot()` | `aim_look_gain`, `aim_min_deg`/`aim_max_deg`, `aim_converge_min_distance` 3 |
 | Caméra élastique : très souple pendant le sprint (retard jusqu'à 8 m), revient dès la fin du sprint en ~0,2 s quel que soit l'écart (amortissement relatif au joueur) ; placée haut pour voir l'horizon au-dessus du robot | `player.gd` `_update_camera()` | `camera_sprint_stiffness` 2, `camera_max_lag` 8, `camera_return_blend_speed` 8 |
 | Balles qui suivent la courbure | `scripts/bullet.gd` | `speed` 30, `lifetime` 2 |
@@ -100,7 +101,7 @@ Chaque item est petit et isolé ; à ajouter progressivement :
 
 | Pouvoir | Effet | Pistes de réglage |
 |---|---|---|
-| **Sprint** (**Décidé** : élan court) | Vitesse de marche × 5 (46 m/s, essai) atteinte immédiatement, pendant 0,3 s par appui ; seul l'appui compte (relâcher ou garder la touche ne change rien), il faut réappuyer pour relancer | Jauge d'énergie ou temps de recharge entre deux sprints ? |
+| **Sprint** (**Décidé** : élan court + barre d'énergie) | Vitesse de marche × 5 (46 m/s, essai) atteinte immédiatement, pendant 0,3 s par appui ; seul l'appui compte (relâcher ou garder la touche ne change rien), il faut réappuyer pour relancer. **Freinage net** à la fin : retour à la marche en 0,25 s, même en l'air (sans lui, le robot décollé par le relief glissait plus de 3 s et 95 m par appui). **Barre d'énergie** : un sprint coûte 50 %, la barre se remplit de 0 à 100 % en 20 s (donc un sprint toutes les 10 s, ou deux d'affilée barre pleine) ; sans assez d'énergie ou sans direction, l'appui ne fait rien | Multiplicateur × 3 à 4 (à 46 m/s le robot dépasse ses balles à 30 m/s) ? Recharge plus rapide à l'arrêt ? Retour visuel (FOV, poussière, son) |
 | **Bouclier** | Bloque les dégâts (frontal ou bulle) pendant quelques secondes | Durée 2–3 s, recharge 8–10 s ; repousse les ennemis au contact ? |
 | **Trace brûlante** | Le robot laisse au sol une traînée de feu qui inflige des dégâts sur la durée | Active pendant le sprint ? Durée de vie de la traînée 2–3 s |
 

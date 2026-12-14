@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scripts/crosshair.gd" id="3_viseur"]
 [ext_resource type="Script" path="res://scripts/health.gd" id="4_health"]
 [ext_resource type="Script" path="res://scripts/hurtbox.gd" id="5_hurtbox"]
+[ext_resource type="Script" path="res://scripts/energy_bar.gd" id="6_energie"]
 
 [sub_resource type="CapsuleShape3D" id="ShapeHurtbox"]
 radius = 0.8
@@ -39,6 +40,10 @@ current = true
 [node name="Viseur" type="Control" parent="HUD"]
 mouse_filter = 2
 script = ExtResource("3_viseur")
+
+[node name="Energie" type="Control" parent="HUD"]
+mouse_filter = 2
+script = ExtResource("6_energie")
 
 [node name="Health" type="Node" parent="."]
 script = ExtResource("4_health")

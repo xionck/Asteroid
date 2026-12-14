@@ -98,7 +98,7 @@ func _status() -> String:
 	var target: Transform3D = _player.global_transform * _player._camera_rest
 	var lag: float = _player.get_node("Camera3D").global_position.distance_to(target.origin)
 	var sol := "au sol" if _player.is_on_floor() else "en l'air"
-	var sprint := "  SPRINT" if _player._sprint_left > 0.0 else ""
+	var sprint := ("  SPRINT" if _player._sprint_left > 0.0 else "") + "  énergie %d %%" % roundi(_player.energy * 100.0)
 	var cible := "  viseur SUR CIBLE" if _player._aim_on_target else ""
 	var hp: float = _player.get_node("Health").hp
 	var enemies := get_tree().get_nodes_in_group("enemies").size()

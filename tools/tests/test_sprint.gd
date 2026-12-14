@@ -40,6 +40,22 @@ func _ready() -> void:
 	_check(absf(dur - p.sprint_duration) < 2.0 / hz, "le sprint dure %.2f s (attendu %.2f s)" % [dur, p.sprint_duration])
 	_check(p._get_speed_multiplier() == 1.0, "touche gardée enfoncée : plus de sprint après la durée")
 
+	# Freinage net : après le sprint, retour à la marche en sprint_end_brake_time,
+	# même si le relief fait décoller le robot.
+	Input.action_release("sprint")
+	p.energy = 1.0
+	await _frames(int(hz))
+	await _tap()
+	while p._get_speed_multiplier() > 1.0:
+		await get_tree().physics_frame
+	var brake_frames := 0
+	while _speed(p) > p.move_speed + 0.5 and brake_frames < int(hz * 3):
+		await get_tree().physics_frame
+		brake_frames += 1
+	_check(brake_frames / hz <= p.sprint_end_brake_time + 0.1,
+		"retour à la marche %.2f s après le sprint (attendu ≤ %.2f s)" % [brake_frames / hz, p.sprint_end_brake_time + 0.1])
+
+	p.energy = 1.0
 	# Relâcher puis réappuyer relance un sprint.
 	Input.action_release("sprint")
 	await _frames(2)
@@ -53,6 +69,7 @@ func _ready() -> void:
 	# Un appui bref (une frame) donne quand même un sprint complet.
 	for i in int(hz):
 		await get_tree().physics_frame
+	p.energy = 1.0
 	Input.action_press("sprint")
 	await get_tree().physics_frame
 	Input.action_release("sprint")
@@ -63,6 +80,21 @@ func _ready() -> void:
 			tap_frames += 1
 	_check(absf(tap_frames / hz - p.sprint_duration) < 2.0 / hz,
 		"appui bref : le sprint dure %.2f s (attendu %.2f s)" % [tap_frames / hz, p.sprint_duration])
+	# Barre d'énergie : un sprint coûte sprint_energy_cost, refusé sans assez
+	# d'énergie, recharge complète en sprint_recharge_time.
+	p.energy = 1.0
+	await _tap()
+	_check(absf(p.energy - (1.0 - p.sprint_energy_cost)) < 0.01, "un sprint coûte %d %% (reste %.2f)" % [roundi(p.sprint_energy_cost * 100.0), p.energy])
+	await _frames(int(hz * 0.5))
+	await _tap()
+	_check(p.energy < 0.05, "deux sprints vident la barre (reste %.2f)" % p.energy)
+	await _frames(int(hz * 0.5))
+	await _tap()
+	_check(p._get_speed_multiplier() == 1.0, "barre vide : l'appui est refusé")
+	var e0: float = p.energy
+	await _frames(int(hz))
+	var rate: float = (p.energy - e0) * p.sprint_recharge_time
+	_check(absf(rate - 1.0) < 0.05, "recharge : barre pleine en %.1f s (attendu %.1f s)" % [p.sprint_recharge_time / maxf(rate, 0.001), p.sprint_recharge_time])
 	Input.action_release("forward")
 
 	print("TEST SPRINT : ", "OK" if _fails == 0 else "%d échec(s)" % _fails)
@@ -83,3 +115,12 @@ func _check(ok: bool, what: String) -> void:
 func _frames(n: int) -> void:
 	for i in n:
 		await get_tree().physics_frame
+
+
+## Appui d'une frame sur le sprint (vu à la frame suivante).
+func _tap() -> void:
+	Input.action_press("sprint")
+	await get_tree().physics_frame
+	Input.action_release("sprint")
+	await get_tree().physics_frame
+
