@@ -17,7 +17,7 @@ const BULLET_SCENE := preload("res://scenes/bullet.tscn")
 const BULLET_SCRIPT := preload("res://scripts/bullet.gd")
 
 @export var jump_speed := 10.0
-@export var sprint_multiplier := 1.92    ## vitesse × ça pendant le sprint
+@export var sprint_multiplier := 2.5     ## vitesse de marche × ça pendant le sprint
 @export var sprint_duration := 0.3       ## durée d'un sprint par appui (s)
 @export var mouse_sensitivity := 0.003   ## radians par pixel de souris
 

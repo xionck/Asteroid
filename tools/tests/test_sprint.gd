@@ -17,10 +17,12 @@ func _ready() -> void:
 	var p = main.get_node("Player")
 	var hz := float(Engine.physics_ticks_per_second)
 
-	# On marche d'abord à vitesse normale.
+	# On marche d'abord 2 s, touche avant maintenue : vitesse max du perso.
 	Input.action_press("forward")
-	await _frames(int(hz))
-	var walk := _speed(p)
+	var walk := 0.0
+	for i in int(hz * 2.0):
+		await get_tree().physics_frame
+		walk = maxf(walk, _speed(p))
 
 	# Un appui maintenu : le sprint dure sprint_duration puis s'arrête.
 	Input.action_press("sprint")
@@ -32,9 +34,9 @@ func _ready() -> void:
 			sprint_frames += 1
 		peak = maxf(peak, _speed(p))
 	var dur := sprint_frames / hz
-	print("marche %.1f m/s, pointe pendant le sprint %.1f m/s (visée %.1f)" % [walk, peak, p.move_speed * p.sprint_multiplier])
-	var target: float = p.move_speed * p.sprint_multiplier
-	_check(peak >= target * 0.95, "élan immédiat : la pointe atteint la vitesse de sprint")
+	print("vitesse max en marche %.2f m/s, pointe pendant le sprint %.2f m/s (×%.2f)" % [walk, peak, peak / walk])
+	_check(absf(peak / walk - p.sprint_multiplier) < 0.05,
+		"le sprint va %.2f× plus vite que la marche (attendu ×%.2f)" % [peak / walk, p.sprint_multiplier])
 	_check(absf(dur - p.sprint_duration) < 2.0 / hz, "le sprint dure %.2f s (attendu %.2f s)" % [dur, p.sprint_duration])
 	_check(p._get_speed_multiplier() == 1.0, "touche gardée enfoncée : plus de sprint après la durée")
 
