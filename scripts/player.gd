@@ -82,10 +82,10 @@ const BULLET_SCRIPT := preload("res://scripts/bullet.gd")
 @export var camera_stiffness := 30.0
 @export var camera_sprint_stiffness := 2.0
 ## Amortissement de l'élastique (1 = aucun rebond, plus petit = rebondit).
-@export_range(0.1, 1.5) var camera_damping := 0.55
-## Vitesse de retour à la raideur normale, à la fin du sprint (la caméra se
-## recolle derrière le joueur). Plus grand = retour plus rapide.
-@export var camera_return_blend_speed := 8.0
+@export_range(0.1, 1.5) var camera_damping := 1.0
+## Durée du retour de la caméra derrière le robot après un sprint (s) : la
+## raideur remonte en douceur (courbe en S), sans à-coup ni rebond.
+@export var camera_return_time := 0.5
 ## Retard maximal de la caméra (m) : au-delà, l'élastique ne s'étire plus.
 @export var camera_max_lag := 8.0
 
@@ -102,6 +102,7 @@ var _cam_vel := Vector3.ZERO
 var _cam_target_prev := Vector3.ZERO  # place de repos au frame précédent (pour sa vitesse)
 var _cam_stiffness := 0.0         # raideur actuelle (passe en douceur d'une valeur à l'autre)
 var _cam_started := false
+var _cam_return_t := -1.0        # temps depuis la fin du sprint (s), -1 = pas de retour en cours
 var _bullet_lifetime := 2.0       # durée de vie d'une balle (lue dans bullet.tscn) : portée
 var _sprint_left := 0.0           # temps de sprint restant (s)
 var _sprint_braking := false      # freinage net de fin de sprint en cours
@@ -383,12 +384,20 @@ func _update_camera(delta: float) -> void:
 	_cam_target_prev = target.origin
 	# Souple seulement pendant le sprint (sprint_duration) : dès qu'il se termine, la
 	# caméra revient, quel que soit son retard (même pendant le freinage qui suit).
-	var sprinting := _sprint_left > 0.0
-	var wanted := camera_sprint_stiffness if sprinting else camera_stiffness
-	if wanted < _cam_stiffness:
-		_cam_stiffness = wanted  # début du sprint : la caméra se détache tout de suite
+	if _sprint_left > 0.0:
+		_cam_stiffness = camera_sprint_stiffness  # la caméra se détache tout de suite
+		_cam_return_t = 0.0
+	elif _cam_return_t >= 0.0:
+		# Retour : la raideur passe de celle du sprint à la normale en
+		# camera_return_time s, en courbe en S (départ et arrivée en douceur), et
+		# en échelle log (chaque palier de raideur dure autant).
+		_cam_return_t += delta
+		var s := smoothstep(0.0, maxf(camera_return_time, 0.01), _cam_return_t)
+		_cam_stiffness = camera_sprint_stiffness * pow(camera_stiffness / maxf(camera_sprint_stiffness, 0.01), s)
+		if s >= 1.0:
+			_cam_return_t = -1.0
 	else:
-		_cam_stiffness = lerpf(_cam_stiffness, wanted, 1.0 - exp(-camera_return_blend_speed * delta))
+		_cam_stiffness = camera_stiffness
 	# Ressort : accélération = w² × écart - 2 × amortissement × w × vitesse relative.
 	# L'amortissement agit sur la vitesse PAR RAPPORT au joueur : à vitesse
 	# constante la caméra ne traîne pas, et le retour prend le même temps que le

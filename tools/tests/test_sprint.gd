@@ -97,6 +97,45 @@ func _ready() -> void:
 	await _frames(int(hz))
 	var rate: float = (p.energy - e0) * p.sprint_recharge_time
 	_check(absf(rate - 1.0) < 0.05, "recharge : barre pleine en %.1f s (attendu %.1f s)" % [p.sprint_recharge_time / maxf(rate, 0.001), p.sprint_recharge_time])
+
+	# --- Caméra : un sprint, puis retour derrière le robot sans à-coup ---
+	p.energy = 1.0
+	await _frames(int(hz))
+	var cam: Camera3D = p.get_node("Camera3D")
+	var dt := 1.0 / hz
+	var rest_lead := _cam_lead(p)  # avance de la caméra en marche (référence)
+	var prev_pos := cam.global_position
+	var prev_v := Vector3.ZERO
+	var v_cam := 0.0
+	var v_robot := 0.0
+	var acc_max := 0.0
+	var lead_max := -INF
+	var ended := -1.0
+	var back := -1.0
+	await _tap()
+	for i in int(hz * 1.5):
+		await get_tree().physics_frame
+		var v := (cam.global_position - prev_pos) / dt
+		prev_pos = cam.global_position
+		if i >= 2:  # (les 2 premiers frames : départ du sprint)
+			acc_max = maxf(acc_max, ((v - prev_v) / dt).length())
+		prev_v = v
+		v_cam = maxf(v_cam, v.length())
+		v_robot = maxf(v_robot, _speed(p))
+		if p._sprint_left <= 0.0:
+			if ended < 0.0:
+				ended = i * dt
+			lead_max = maxf(lead_max, _cam_lead(p))
+			var target: Transform3D = p.global_transform * p._camera_rest
+			if back < 0.0 and cam.global_position.distance_to(target.origin) < 0.3:
+				back = i * dt - ended
+	_check(v_cam <= v_robot + 1.0,
+		"caméra : jamais plus rapide que le robot (%.0f m/s, robot %.0f m/s)" % [v_cam, v_robot])
+	_check(lead_max <= rest_lead + 0.1,
+		"caméra : au retour, elle ne dépasse pas sa place (%.2f m, en marche %.2f m)" % [lead_max, rest_lead])
+	_check(acc_max <= 250.0, "caméra : pas d'à-coup (accélération max %.0f m/s²)" % acc_max)
+	_check(back > 0.0 and back <= p.camera_return_time + 0.2,
+		"caméra : revenue derrière le robot %.2f s après la fin du sprint" % back)
 	Input.action_release("forward")
 
 	print("TEST SPRINT : ", "OK" if _fails == 0 else "%d échec(s)" % _fails)
@@ -106,6 +145,14 @@ func _ready() -> void:
 func _speed(p) -> float:
 	var up: Vector3 = p.get_up()
 	return (p.velocity - up * p.velocity.dot(up)).length()
+
+
+## Avance de la caméra sur sa place de repos, vers l'avant du robot (m) :
+## positive = elle est passée devant sa place.
+func _cam_lead(p) -> float:
+	var target: Transform3D = p.global_transform * p._camera_rest
+	var fwd: Vector3 = -p.global_basis.z
+	return (p.get_node("Camera3D").global_position - target.origin).dot(fwd)
 
 
 func _check(ok: bool, what: String) -> void:
