@@ -181,7 +181,7 @@ func _sprint() -> void:
 
 	# Spray (6 PV) : blessé, éjecté sur le côté, le robot passe au travers.
 	_energy.value = 1.0
-	var s := _spawn(SPRAY, 10.0, 0.5)
+	var s := _spawn(SPRAY, 6.0, 0.5)  # le sprint fait ~10 m : le Spray est sur le trajet
 	var hs: Health = s.get_node("Health")
 	await _frames(2)
 	var fwd: Vector3 = -_player.global_basis.z

@@ -11,6 +11,7 @@
 [ext_resource type="Script" path="res://scripts/ability_shield.gd" id="9_bouclier"]
 [ext_resource type="Script" path="res://scripts/ability_trail.gd" id="10_trace"]
 [ext_resource type="Script" path="res://scripts/sprint_impact.gd" id="11_impact"]
+[ext_resource type="Script" path="res://scripts/enemy_markers.gd" id="12_reperes"]
 
 [sub_resource type="CapsuleShape3D" id="ShapeHurtbox"]
 radius = 0.8
@@ -41,6 +42,10 @@ transform = Transform3D(1, 0, 0, 0, 0.97815, 0.20791, 0, -0.20791, 0.97815, 0, 3
 current = true
 
 [node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Reperes" type="Control" parent="HUD"]
+mouse_filter = 2
+script = ExtResource("12_reperes")
 
 [node name="Viseur" type="Control" parent="HUD"]
 mouse_filter = 2

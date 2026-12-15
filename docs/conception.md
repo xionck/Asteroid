@@ -112,11 +112,12 @@ Victoire : survivre à la dernière vague / tuer le boss.
 | Inertie (accélération, freinage, contrôle en l'air) | `planet_walker.gd` | `acceleration` 20, `deceleration` 25, `air_control` 0.4 |
 | Élan sur les rebords (on décolle en haut d'une pente) | `planet_walker.gd` | `slope_launch` 1.0 |
 | Visuel qui épouse la pente | `planet_walker.gd` | `slope_footprint`, `slope_max_tilt_deg` |
-| Saut, sprint, tir principal en rafale, tir secondaire en éventail | `scripts/player.gd` | `jump_speed` 10, `sprint_multiplier` 5, `sprint_duration` 0.3 s, `sprint_end_brake_time` 0.25 s |
+| Saut, sprint, tir principal en rafale, tir secondaire en éventail | `scripts/player.gd` | `jump_speed` 10, `sprint_multiplier` 2,5 (avant 5), `sprint_duration` 0.3 s, `sprint_end_brake_time` 0.25 s |
 | Barre d'énergie du sprint, en bas à gauche : un trait marque le seuil d'un sprint, clignote en rouge si un sprint est refusé | `scripts/energy_bar.gd` (nœud `HUD/Energie` du joueur) | `sprint_energy_cost` 0.5, `sprint_recharge_time` 20 s (dans `player.gd`) |
 | Visée : le regard haut / bas règle l'angle de tir (0 = balle à hauteur constante) ; le viseur s'affiche où la trajectoire courbe touche (tracée depuis l'axe du robot), les balles des deux bras convergent sur ce point, bras qui suivent | `player.gd` `_update_aim()`, `_trace_shot()` | `aim_look_gain`, `aim_min_deg`/`aim_max_deg`, `aim_converge_min_distance` 3 |
-| Caméra élastique : souple pendant le sprint (retard ~6 m), puis retour en douceur derrière le robot en ~0,45 s : la raideur remonte en courbe en S sur `camera_return_time`, amortissement critique (aucun rebond), amortissement relatif au joueur. La caméra ne va jamais plus vite que le robot et ne dépasse pas sa place (avant : pointe à 98 m/s, dépassement de 0,9 m et à-coups à ~1 200 m/s² au retour ; maintenant ≤ 43 m/s et ~150 m/s², vérifié par `test_sprint`). Placée haut pour voir l'horizon au-dessus du robot | `player.gd` `_update_camera()` | `camera_sprint_stiffness` 2, `camera_damping` 1, `camera_return_time` 0,5 s, `camera_max_lag` 8 |
+| Caméra élastique : souple pendant le sprint (retard ~2 m depuis le sprint à 23 m/s, ~6 m à 46 m/s), puis retour en douceur derrière le robot en ~0,35 s : la raideur remonte en courbe en S sur `camera_return_time`, amortissement critique (aucun rebond), amortissement relatif au joueur. La caméra ne va jamais plus vite que le robot et ne dépasse pas sa place (avant : pointe à 98 m/s, dépassement de 0,9 m et à-coups à ~1 200 m/s² au retour ; puis ≤ 43 m/s et ~150 m/s² ; depuis le sprint à 23 m/s : ≤ 22 m/s et ~55 m/s², vérifié par `test_sprint`). Placée haut pour voir l'horizon au-dessus du robot | `player.gd` `_update_camera()` | `camera_sprint_stiffness` 2, `camera_damping` 1, `camera_return_time` 0,5 s, `camera_max_lag` 8 |
 | Balles qui suivent la courbure | `scripts/bullet.gd` | `speed` 30, `lifetime` 2 |
+| **Repères des ennemis** (**Fait**, demandé le 15/12/2026) : chaque ennemi hors de l'écran ou caché par la courbure de la lune a un repère sur un ovale autour du centre de l'écran, dans sa direction vue de dessus (en haut = devant, en bas = derrière) : flèche de la couleur de son type, losange plus gros pour une structure ennemie. Plus il est proche, plus le repère est grand et opaque ; rien au-delà de 120 m ni pour un ennemi visible | `scripts/enemy_markers.gd` (nœud `HUD/Reperes` du joueur) | `max_distance` 120, `near_distance` 15, `arrow_size` 20, `structure_size` 26 |
 
 Commandes : ZQSD / WASD (touches physiques), Espace saut, Shift sprint, clic gauche/droit
 tir, souris pour tourner et viser, E bouclier, F trace brûlante (selon le pouvoir
@@ -143,7 +144,7 @@ Chaque item est petit et isolé ; à ajouter progressivement :
 
 | Pouvoir | Effet | Pistes de réglage |
 |---|---|---|
-| **Sprint** (**Décidé** : élan court + barre d'énergie) | Vitesse de marche × 5 (46 m/s, essai) atteinte immédiatement, pendant 0,3 s par appui ; seul l'appui compte (relâcher ou garder la touche ne change rien), il faut réappuyer pour relancer. **Freinage net** à la fin : retour à la marche en 0,25 s, même en l'air (sans lui, le robot décollé par le relief glissait plus de 3 s et 95 m par appui). **Barre d'énergie** : un sprint coûte 50 %, la barre se remplit de 0 à 100 % en 20 s (donc un sprint toutes les 10 s, ou deux d'affilée barre pleine) ; sans assez d'énergie ou sans direction, l'appui ne fait rien | Multiplicateur × 3 à 4 (à 46 m/s le robot dépasse ses balles à 30 m/s) ? Recharge plus rapide à l'arrêt ? Retour visuel (FOV, poussière, son) |
+| **Sprint** (**Décidé** : élan court + barre d'énergie) | Vitesse de marche × 2,5 (23 m/s) atteinte immédiatement, pendant 0,3 s par appui : **~10 m par sprint** (**Décidé** le 15/12/2026 en jouant : « envoie trop loin, réduire de moitié » ; avant × 5, 46 m/s, 20,8 m mesurés) ; seul l'appui compte (relâcher ou garder la touche ne change rien), il faut réappuyer pour relancer. **Freinage net** à la fin : retour à la marche en 0,25 s, même en l'air (sans lui, le robot décollé par le relief glissait plus de 3 s et 95 m par appui). **Barre d'énergie** : un sprint coûte 50 %, la barre se remplit de 0 à 100 % en 20 s (donc un sprint toutes les 10 s, ou deux d'affilée barre pleine) ; sans assez d'énergie ou sans direction, l'appui ne fait rien | Recharge plus rapide à l'arrêt ? Retour visuel (FOV, poussière, son) |
 | **Bouclier** (**Décidé** : bulle qui repousse ; **Fait**) | Touche E. Une bulle (rayon 2,4 m) pendant 2,5 s : le robot ne prend aucun dégât (charges, projectiles, zones AOE), les projectiles ennemis qui y entrent sont détruits, les ennemis qui la touchent sont repoussés à 14 m/s. Clignote pendant sa dernière demi-seconde | Coût 40 % ; rayon, durée, force de la poussée (`ability_shield.gd`) |
 | **Trace brûlante** (**Décidé** : touche à part ; **Fait**) | Touche F. Pendant 3 s, le robot laisse une flamme au sol tous les mètres ; chaque flamme brûle 2,5 s. Un ennemi dessus perd 4 PV/s (par paliers de 0,25 s, sans cumul) et se tourne vers le robot (agro). La traînée reste où elle a été posée | Coût 35 % ; espacement, durée de vie, dégâts (`ability_trail.gd`, `burn_trail.gd`) |
 | **Sprint offensif** (**Décidé** : c'est le « sprint amélioré » de la feuille de route ; **Fait**) | Pendant le sprint (et son freinage), le robot traverse les ennemis au lieu de s'y cogner ; chacun prend 3 dégâts une fois par sprint (un Mêlée en meurt) et est éjecté sur le côté à 14 m/s. Pas de touche ni de coût en plus : c'est le sprint | Dégâts, largeur du passage (2 m à plat), éjection (`sprint_impact.gd`) |
@@ -550,7 +551,7 @@ accélération…) **et/ou** un changement de gameplay :
 |---|---|
 | Chassis / roues | Chenilles : lent mais pas de recul ; roues légères : plus d'inertie, plus de vitesse |
 | Propulseur | Donne ou modifie le saut, double saut, dash, hover |
-| Antenne | Radar (ennemis hors champ), portée de visée, temps de recharge des pouvoirs |
+| Antenne | Radar (portée des repères d'ennemis, §3), portée de visée, temps de recharge des pouvoirs |
 | Bras / armes | Type de tir (rafale, fusil à pompe, laser continu, lance-roquettes) |
 | Corps | PV, bouclier, pouvoir actif principal |
 
@@ -712,6 +713,8 @@ Suivi au quotidien : Google Sheet « GA_tasks »
 panneau d'équipement, structures ennemies), branche `feature/controller`. Protocole
 complet : tout est bon. Pour jouer : `bash tools/jouer.sh` (écran Philips ; les captures
 s'y ouvrent aussi).
+Après la 1re partie jouée (15/12) : sprint réduit de moitié (~10 m, 23 m/s) et repères
+des ennemis hors de l'écran (§3).
 
 Prochaines étapes :
 

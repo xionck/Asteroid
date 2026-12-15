@@ -136,6 +136,25 @@ const SCENARIOS := {
 		],
 		"photos": [0.4, 0.8, 2.5],
 	},
+	"reperes": {
+		"description": "Repères des ennemis hors de l'écran ou cachés par la courbure : flèches de la couleur du type au bord de l'écran, losange pour une structure ; le robot tourne sur lui-même à partir de 1,2 s.",
+		"structures": [
+			["res://scenes/structure_acceleration.tscn", -25.0, -12.0],
+		],
+		"ennemis": [
+			["res://scenes/enemy_melee.tscn", -18.0, 4.0],
+			["res://scenes/enemy_tireur.tscn", 3.0, 28.0],
+			["res://scenes/enemy_spray.tscn", 5.0, -32.0],
+			["res://scenes/enemy_aoe.tscn", 70.0, 6.0],
+			["res://scenes/enemy_melee.tscn", 14.0, 2.0],
+		],
+		"duree": 3.4,
+		"etapes": [
+			[1.2, "rotation", 90.0],
+			[3.2, "rotation", 0.0],
+		],
+		"photos": [0.5, 1.1, 1.7, 2.3, 2.9, 3.3],
+	},
 	"structures": {
 		"description": "Structures ennemies : Générateur de bouclier (bleu), Accélérateur (orange) et Nid (violet) tombent du ciel, buffent les ennemis proches (rayons, bulles, anneaux), le Nid pond des larves ; destruction à 3,4 s.",
 		"structures": [

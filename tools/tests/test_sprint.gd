@@ -118,10 +118,13 @@ func _ready() -> void:
 		await get_tree().physics_frame
 		var v := (cam.global_position - prev_pos) / dt
 		prev_pos = cam.global_position
-		if i >= 2:  # (les 2 premiers frames : départ du sprint)
+		# Mesuré pendant le sprint et le retour de la caméra seulement : sans les 2
+		# premiers frames (départ du sprint, et prev_pos pris avant l'appui), ni
+		# après le retour (le robot peut alors se cogner à un rocher en marchant).
+		if i >= 2 and back < 0.0:
 			acc_max = maxf(acc_max, ((v - prev_v) / dt).length())
+			v_cam = maxf(v_cam, v.length())
 		prev_v = v
-		v_cam = maxf(v_cam, v.length())
 		v_robot = maxf(v_robot, _speed(p))
 		if p._sprint_left <= 0.0:
 			if ended < 0.0:

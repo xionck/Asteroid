@@ -30,6 +30,7 @@ func _ready() -> void:
 	await _nid()
 	await _chute()
 	await _tirs()
+	await _reperes()
 	await _new_main(true)
 	await _vague()
 	print("TEST STRUCTURES : ", "OK" if _fails == 0 else "%d échec(s)" % _fails)
@@ -250,6 +251,45 @@ func _tirs() -> void:
 	_check(d > g.get_radius() - 0.2, "le robot se cogne à la structure au lieu de la traverser (%.1f m du centre)" % d)
 	g.get_node("Hurtbox").hit(100.0, _player)
 	await _frames(int(_hz * 1.6))
+
+
+# --- Repères des ennemis (HUD) -------------------------------------------------
+
+func _reperes() -> void:
+	# Sans écran, la fenêtre est minuscule et les repères ne se dessinent pas.
+	var size_before := get_tree().root.size
+	get_tree().root.size = Vector2i(1280, 720)
+	var hud = _player.get_node("HUD/Reperes")
+	print("  (fenêtre %s)" % [hud.get_viewport_rect().size])
+	var ahead := _spawn(MELEE, 10.0, 0.0, false)
+	await _frames(3)
+	var m: Array = hud.markers()
+	_check(m.is_empty(), "un ennemi visible devant le robot n'a pas de repère (%d)" % m.size())
+	ahead.queue_free()
+	var behind := _spawn(MELEE, -20.0, 0.0, false)
+	var right := _spawn(TIREUR, 2.0, 30.0, false)
+	var far := _spawn(MELEE, 70.0, 0.0, false)
+	var nest := _place(NID, -30.0, -10.0)
+	await _frames(3)
+	m = hud.markers()
+	var by := {}
+	for k in m:
+		for e in [behind, right, far, nest]:
+			if k[2] == hud._color_of(e) and not by.has(e):
+				by[e] = k
+				break
+	_check(m.size() == 4, "4 repères : derrière, à droite, derrière la courbure, le Nid (%d)" % m.size())
+	_check(by.has(behind) and by[behind][1].y > 0.9, "l'ennemi derrière le robot : repère en bas de l'écran")
+	_check(by.has(right) and by[right][1].x > 0.9, "l'ennemi à droite : repère à droite")
+	_check(by.has(far) and by[far][1].y < -0.9, "l'ennemi caché derrière la courbure de la lune, devant : repère en haut")
+	_check(by.has(nest) and by[nest][3] and by[nest][1].y > 0.5 and by[nest][1].x < -0.2,
+		"le Nid (derrière, à gauche) : losange de structure en bas à gauche")
+	_check(by.has(behind) and by.has(far) and by[behind][4] > by[far][4], "plus proche = repère plus grand et plus opaque")
+	for e in [behind, right, far]:
+		e.queue_free()
+	nest.get_node("Hurtbox").hit(100.0, _player)
+	await _frames(int(_hz * 1.6))
+	get_tree().root.size = size_before
 
 
 # --- Vague : place près de la base, la vague attend la structure ----------------

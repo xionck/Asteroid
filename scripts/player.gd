@@ -20,7 +20,7 @@ const BULLET_SCENE := preload("res://scenes/bullet.tscn")
 const BULLET_SCRIPT := preload("res://scripts/bullet.gd")
 
 @export var jump_speed := 10.0
-@export var sprint_multiplier := 5.0     ## vitesse de marche × ça pendant le sprint
+@export var sprint_multiplier := 2.5     ## vitesse de marche × ça pendant le sprint (23 m/s, ~10 m par sprint)
 @export var sprint_duration := 0.3       ## durée d'un sprint par appui (s)
 ## Temps (s) pour revenir à la vitesse de marche à la fin du sprint, même en
 ## l'air : le sprint est un élan court, pas une longue glissade.
