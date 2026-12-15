@@ -41,6 +41,17 @@ func _ready() -> void:
 	await _frames(20)
 	_check(php.hp == php.max_hp - 5.0, "une balle ennemie blesse le joueur (PV %s)" % php.hp)
 
+	# Le tireur disparaît pendant que sa balle vole : elle touche quand même
+	# (avant : erreur « previously freed » dans hit() et pas de dégâts).
+	var ghost := Node3D.new()
+	add_child(ghost)
+	var b2 := _fire_at(player, ghost, planet, 5.0)
+	b2.collision_layer = CollisionLayers.PROJECTILES_ENNEMIS
+	b2.collision_mask = CollisionLayers.MONDE | CollisionLayers.JOUEUR | CollisionLayers.OBJECTIFS
+	ghost.free()
+	await _frames(20)
+	_check(php.hp == php.max_hp - 10.0, "la balle d'un tireur disparu entre-temps touche quand même (PV %s)" % php.hp)
+
 	# On achève l'ennemi : il disparaît.
 	for i in 3:
 		if is_instance_valid(enemy):

@@ -97,5 +97,6 @@ func _on_area_entered(area: Area3D) -> void:
 	if hurtbox.get_owner_body() == shooter:
 		return
 	_spent = true
-	hurtbox.hit(damage, shooter)
+	# Le tireur a pu mourir pendant le vol de la balle : on ne passe pas un objet libéré.
+	hurtbox.hit(damage, shooter if is_instance_valid(shooter) else null)
 	queue_free()
