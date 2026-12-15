@@ -170,6 +170,22 @@ du joueur. Les pièces du robot peuvent ajouter, remplacer ou modifier un pouvoi
   cadence, score, couleur d'identification.
 - Silhouette et couleur propres à chaque type (lisibilité, pilier 3).
 
+#### Diagramme — choix de la cible (tous les ennemis, `EnemyBase.find_target`)
+
+Fait en sortant de `CHERCHE_CIBLE`, puis toutes les 0,5 s pendant l'approche.
+Valeurs d'agro par type : Mêlée 12 m, Tireur 15 m, Spray 12 m, AOE 5 m.
+
+```mermaid
+flowchart TD
+    A([Choisir une cible]) --> B{"Un joueur l'a touché<br/>il y a moins de aggro_time ?<br/>(5 s, AOE 3 s)"}
+    B -- oui --> J1[Ce joueur]
+    B -- non --> C{"Un joueur vivant<br/>à moins de aggro_range ?"}
+    C -- oui --> J2[Le joueur le plus proche]
+    C -- non --> D{"Reste-t-il un objectif intact ?"}
+    D -- oui --> O["L'objectif le plus proche<br/>(distance au bord du bâtiment)"]
+    D -- non --> J3["Le joueur le plus proche<br/>(scènes de test sans base)"]
+```
+
 ### Les 4 types — **Décidé**
 
 | Type | Rôle | Attaque | Contre-jeu |
@@ -194,6 +210,50 @@ Forme provisoire : corps vert acide aplati et deux pinces violettes (primitives 
 
 PV 3 (3 balles du tir principal). Esquive : un pas de côté pendant la seconde
 moitié de l'annonce (vérifié par `test_vagues`).
+
+#### Diagramme — états du Mêlée (`enemy_melee.gd`)
+
+```mermaid
+stateDiagram-v2
+    state "CHERCHE_CIBLE" as Cherche
+    state "APPROCHE<br/>court vers la cible, contourne les murs,<br/>s'écarte des autres si son attaque est prête" as Approche
+    state "ANNONCE (0,5 s)<br/>s'arrête, gonfle, clignote<br/>visée figée à mi-annonce" as Annonce
+    state "CHARGE (0,6 s max)<br/>bond droit à 20 m/s<br/>10 dégâts au contact" as Charge
+    state "RECUPERE (3 s)<br/>immobile, s'écarte du robot<br/>le moment de le punir" as Recupere
+
+    [*] --> Cherche
+    Cherche --> Approche : cible trouvée
+    Approche --> Cherche : cible morte ou détruite
+    Approche --> Annonce : attaque prête, à 8 m ou moins, face à la cible (25°)
+    Annonce --> Charge : fin de l'annonce
+    Charge --> Recupere : frappe, ou 0,6 s écoulées
+    Recupere --> Cherche : 3 s écoulées
+```
+
+« Attaque prête » = 6 s depuis le début de la charge précédente. Entre-temps
+(revenu en `APPROCHE`), il recule jusqu'à 7 m puis attend à 8 m, et il est en
+**passage libre** :
+
+```mermaid
+gantt
+    title Une attaque de Mêlée (secondes depuis le début de l'annonce)
+    dateFormat x
+    axisFormat %S s
+    tickInterval 1second
+    section État
+    Annonce 0,5 s                 : 0, 500
+    Charge (0,6 s max)            : 500, 1100
+    Récupère 3 s (immobile)       : 1100, 4100
+    Recule à 7 m puis attend      : 4100, 6500
+    Attaque prête                 : milestone, 6500, 6500
+    section Collisions
+    Bloque les autres ennemis     : 0, 1100
+    Passage libre (traversé)      : 1100, 6500
+```
+
+Ici la charge dure tout son temps (ratée) ; une charge qui touche s'arrête plus tôt
+et tout le reste avance d'autant. L'attaque est de nouveau prête 6 s après le début
+de la charge.
 
 ~~À revoir : plusieurs Mêlée prêts à frapper se suivaient en file devant le robot.~~
 **Fait** : ils s'écartent (voir « Écartement » plus bas).
@@ -228,6 +288,70 @@ touchent le joueur et les objectifs. Pas d'anticipation : bouger suffit à esqui
   aux joueurs et au bord des objectifs. La couche `zones` reste libre pour les auras.
 - Vérifié par `tools/tests/test_ennemis.tscn` (22 vérifications : distance de tir,
   dégâts, esquive, recul, mur, gerbe, flanc, objectifs, zone) et la capture « distance ».
+
+#### Diagramme — états des ennemis à distance (`enemy_ranged.gd`)
+
+```mermaid
+stateDiagram-v2
+    state "CHERCHE_CIBLE" as Cherche
+    state "APPROCHE<br/>se place à portée (voir ci-dessous)" as Approche
+    state "ANNONCE<br/>immobile, clignote<br/>suit la cible, puis visée figée à mi-annonce" as Annonce
+    state "ATTAQUE<br/>une ou plusieurs salves" as Attaque
+    state "RECUPERE<br/>immobile un court instant" as Recupere
+
+    [*] --> Cherche
+    Cherche --> Approche : cible trouvée
+    Approche --> Cherche : cible morte ou détruite
+    Approche --> Annonce : attaque prête, à portée, face à la cible, ligne de tir dégagée
+    Annonce --> Attaque : fin de l'annonce
+    Attaque --> Recupere : dernière salve tirée
+    Recupere --> Cherche : fin de la récupération
+```
+
+| | Tireur | Spray | AOE |
+|---|---|---|---|
+| Annonce | 0,6 s | 0,8 s | 0,8 s |
+| Attaque | 1 projectile | 3 salves de 5, toutes les 0,15 s | 1 zone au sol |
+| Récupère | 0,5 s | 0,6 s | 1 s |
+| Attaque prête | 2,5 s après la précédente | 3,5 s | 6 s |
+| Ligne de tir exigée | oui | oui | non (tir en cloche) |
+| Face à la cible à | 15° | 20° | 30° |
+
+#### Diagramme — déplacement pendant `APPROCHE` (à chaque frame)
+
+```mermaid
+flowchart TD
+    A([APPROCHE]) --> W{"Bloqué contre un mur ?"}
+    W -- oui --> D["Longe le mur du côté de la cible<br/>(contournement, 3 s max)"]
+    W -- non --> B{"Plus loin que 90 % de la portée,<br/>ou pas de ligne de tir ?"}
+    B -- oui --> F[Avance vers la cible]
+    B -- non --> C{"Plus près que min_range ?"}
+    C -- oui --> R["Recule (60 % de la vitesse)"]
+    C -- non --> S[Reste sur place]
+    F --> E["+ pas de côté si un autre ennemi<br/>est à moins de 3 m (écartement)"]
+    R --> E
+    S --> E
+```
+
+Distances : Tireur entre 12 et 20 m (avance au-delà de 18 m), Spray entre 4 et 9 m,
+AOE entre 6 et 16 m.
+
+#### Diagramme — zone de l'AOE (`aoe_zone.gd`)
+
+```mermaid
+sequenceDiagram
+    participant A as AOE
+    participant Z as Zone au sol
+    participant J as Joueur
+    participant O as Objectif
+    A->>A: Annonce 0,8 s (clignote, vise)
+    A->>Z: Pose la zone sous la cible (rayon 4 m)
+    Note over Z: Disque rouge, un disque intérieur<br/>grandit pendant 1,5 s
+    J-->>Z: Le joueur peut en sortir
+    Z->>J: Explosion : 25 dégâts si à moins de 4 m + 0,6 m
+    Z->>O: 25 dégâts si le bord du bâtiment est dans la zone
+    Note over Z: Éclat 0,3 s puis disparaît
+```
 
 **Écartement — Fait** (`EnemyBase._separation_strafe`) : un ennemi à moins de 3 m
 (`separation_radius`) pousse les autres de côté ; pile dans l'axe, chacun part
