@@ -50,6 +50,8 @@ func _ready() -> void:
 	# capture pas la souris, pour ne jamais la prendre à l'utilisateur.
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_player = _main.get_node("Player")
+	for e in _sc.get("ennemis", []):
+		_spawn_enemy(e[0], e[1], e[2])
 	var layer := CanvasLayer.new()
 	layer.layer = 100
 	add_child(layer)
@@ -177,3 +179,21 @@ func _turn_to_enemy(delta: float) -> float:
 	var err := atan2(up.dot(fwd.cross(to)), fwd.dot(to))
 	var m := deg_to_rad(180.0) * delta
 	return clampf(err, -m, m)
+
+
+## Pose un ennemi (`scene` : chemin de sa scène) à `dist` m devant le joueur,
+## décalé de `side` m sur sa droite, tourné vers lui.
+func _spawn_enemy(scene: String, dist: float, side: float) -> void:
+	var planet: Node3D = get_tree().get_first_node_in_group("planets")
+	var p: Node3D = _player
+	var up: Vector3 = (p.global_position - planet.global_position).normalized()
+	var fwd: Vector3 = -p.global_basis.z
+	fwd = (fwd - up * fwd.dot(up)).normalized()
+	var pos: Vector3 = p.global_position + fwd * dist + fwd.cross(up) * side
+	var dir := (pos - planet.global_position).normalized()
+	pos = planet.global_position + dir * (p.global_position.distance_to(planet.global_position) + 1.0)
+	var look := p.global_position - pos
+	look -= dir * look.dot(dir)
+	var e := (load(scene) as PackedScene).instantiate() as Node3D
+	e.transform = Transform3D(Basis.looking_at(look.normalized(), dir), pos)
+	_main.add_child(e)

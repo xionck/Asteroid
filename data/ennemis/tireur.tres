@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://scripts/enemy_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Tireur"
+max_hp = 4.0
+move_speed = 7.0
+speed_variation = 0.1
+turn_speed = 2.5
+damage = 8.0
+attack_range = 20.0
+attack_cooldown = 2.5
+score = 15
+color = Color(0.2, 0.7, 1, 1)
+aggro_range = 15.0
+aggro_time = 5.0

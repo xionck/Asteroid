@@ -46,6 +46,8 @@ Code de sortie 0 = tout est bon. Résultats dans `rapports/` (non versionné) :
    `BANC.prepare(main, cibles, true)` dans un test. La commande `"detruire"`
    (`"base"` ou `"robot"`) termine la partie d'un coup. La fin de partie ne met
    jamais le jeu en pause pendant les tests.
+   La clé `"ennemis"` pose des ennemis choisis face au robot au départ
+   (`[scène, distance devant, décalage à droite]`, voir « distance »).
 3. `bash tools/protocole.sh` puis lire `rapports/rapport.md` et les planches.
 4. Après chaque commit : envoyer le rapport et les planches utiles sur le
    téléphone, et mettre à jour le sheet GA_tasks.

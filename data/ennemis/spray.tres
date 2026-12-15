@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://scripts/enemy_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "Spray"
+max_hp = 6.0
+move_speed = 6.0
+speed_variation = 0.1
+turn_speed = 1.5
+damage = 3.0
+attack_range = 9.0
+attack_cooldown = 3.5
+score = 20
+color = Color(0.75, 0.3, 1, 1)
+aggro_range = 12.0
+aggro_time = 5.0

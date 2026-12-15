@@ -11,11 +11,26 @@ signal killed(enemy: EnemyBase)
 
 ## Statistiques du type. Vide = on garde les valeurs de la scène.
 @export var data: EnemyData
+@export var telegraph_color := Color(1.0, 1.0, 0.85)  ## lueur de l'annonce
+## Contournement : bloqué contre un obstacle (rocher, bâtiment) pendant
+## l'approche, il longe l'obstacle du côté de la cible jusqu'à ce que le
+## chemin soit libre sur `detour_clear_distance` m, au plus `detour_time` s.
+@export var detour_time := 3.0
+@export var detour_clear_distance := 6.0
+## Écartement : un autre ennemi à moins de `separation_radius` m (à plat) le
+## pousse de côté, pour qu'ils ne fassent pas la queue l'un derrière l'autre.
+@export var separation_radius := 3.0
+## Force de cet écartement (0 = aucun, 1 = pas de côté à pleine vitesse).
+@export_range(0.0, 2.0) var separation_strength := 1.0
 
 var target: Node3D = null   # ce que l'ennemi poursuit : un objectif ou un joueur
 var health: Health = null
 var _aggro_player: Node3D = null   # joueur qui l'a touché récemment
 var _aggro_left := 0.0             # temps restant de cette agro (s)
+var _visual: Node3D = null
+var _materials: Array[StandardMaterial3D] = []
+var _detour_dir := Vector3.ZERO    # direction du contournement (monde)
+var _detour_left := 0.0            # temps de contournement restant (s)
 
 
 func _ready() -> void:
@@ -31,6 +46,116 @@ func _ready() -> void:
 	if health:
 		health.died.connect(_on_died)
 		health.damaged.connect(_on_damaged)
+	_visual = get_node_or_null("Visuel") as Node3D
+	# Matériaux propres à cet ennemi (pour faire clignoter lui seul) ; le corps
+	# prend la couleur du type.
+	if _visual:
+		for m in _visual.find_children("*", "MeshInstance3D", true, false):
+			var mi := m as MeshInstance3D
+			var mat := mi.get_active_material(0) as StandardMaterial3D
+			if mat:
+				mat = mat.duplicate()
+				if data and mi.name == "Corps":
+					mat.albedo_color = data.color
+				mi.material_override = mat
+				_materials.append(mat)
+
+
+## Lueur de l'annonce : 0 = éteinte, 1 = pleine.
+func _set_glow(amount: float) -> void:
+	for mat in _materials:
+		mat.emission_enabled = amount > 0.0
+		mat.emission = telegraph_color
+		mat.emission_energy_multiplier = amount * 3.0
+
+
+## Bloqué contre un mur (pas un autre perso) : on longe le mur du côté de
+## `point`, jusqu'à ce que le chemin vers lui soit libre sur
+## `detour_clear_distance` m (au plus `detour_time` s). `allowed` = faux : pas de
+## nouveau contournement (en recul, ou contre le bâtiment qu'on attaque).
+func _update_detour(delta: float, point: Vector3, allowed := true) -> void:
+	if _detour_left > 0.0:
+		_detour_left = maxf(_detour_left - delta, 0.0)
+		if target and detour_time - _detour_left > 0.2 and _path_clear(point):
+			_detour_left = 0.0
+	if target == null or not is_on_wall() or not allowed:
+		return
+	for k in get_slide_collision_count():
+		var c := get_slide_collision(k)
+		if c.get_collider() is CharacterBody3D:
+			return  # un autre perso (le joueur, un ennemi) : pas un obstacle à contourner
+	var up := get_up()
+	var n := get_wall_normal()
+	n = (n - up * n.dot(up)).normalized()
+	var along := n.cross(up).normalized()
+	# Côté de la cible ; une fois parti d'un côté, on le garde (sinon, face au
+	# mur, il hésiterait entre les deux à chaque frame).
+	var to := point - global_position
+	var side := along.dot(_detour_dir) if _detour_left > 0.0 else along.dot(to)
+	if side < 0.0:
+		along = -along
+	_detour_dir = (along + n * 0.1).normalized()
+	if _detour_left <= 0.0:
+		_detour_left = detour_time
+
+
+## Le chemin droit vers `point` est-il libre (pas de mur) sur les prochains
+## detour_clear_distance m ? Rayon à hauteur du corps, sur la couche monde.
+func _path_clear(point: Vector3) -> bool:
+	var up := get_up()
+	var to := point - global_position
+	to = (to - up * to.dot(up)).normalized()
+	var from := global_position + up * 0.5
+	var query := PhysicsRayQueryParameters3D.create(from, from + to * detour_clear_distance, CollisionLayers.MONDE, [get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+
+## Rotation de ce frame pendant un contournement (0 s'il n'y en a pas).
+func _detour_turn(delta: float) -> float:
+	return turn_toward(global_position + _detour_dir * 10.0, delta)
+
+
+## Pas de côté (-1..1, entrée x de _get_move_input) qui l'écarte des autres
+## ennemis à moins de `separation_radius` m. Ceux en passage libre (is_ghost)
+## sont ignorés : on les traverse.
+func _separation_strafe() -> float:
+	if separation_strength <= 0.0:
+		return 0.0
+	var up := get_up()
+	var fwd := -global_basis.z
+	fwd = (fwd - up * fwd.dot(up)).normalized()
+	var right := fwd.cross(up)
+	var push := 0.0
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e == self or not (e is Node3D):
+			continue
+		if e.has_method("is_ghost") and e.is_ghost():
+			continue
+		var away: Vector3 = global_position - (e as Node3D).global_position
+		away -= up * away.dot(up)
+		var d := away.length()
+		if d >= separation_radius:
+			continue
+		var side := away.dot(right) / maxf(d, 0.001)
+		if absf(side) < 0.2:
+			# Pile devant ou derrière : on choisit un côté fixe propre à la paire,
+			# pour que les deux ne partent pas du même côté.
+			side = 1.0 if get_instance_id() > e.get_instance_id() else -1.0
+		push += side * (1.0 - d / separation_radius)
+	return clampf(push * separation_strength * 2.0, -1.0, 1.0)
+
+
+## Pour les tireurs : la ligne
+## de tir vers `point` est-elle dégagée du décor ? (Le bâtiment visé compte
+## comme dégagé.) `from_height` = hauteur de départ au-dessus de l'origine.
+func has_line_of_fire(point: Vector3, from_height := 0.3) -> bool:
+	var up := get_up()
+	var from := global_position + up * from_height
+	var query := PhysicsRayQueryParameters3D.create(from, point, CollisionLayers.MONDE, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		return true
+	return target != null and target.has_method("owns_body") and target.owns_body(hit.collider)
 
 
 func _physics_process(delta: float) -> void:

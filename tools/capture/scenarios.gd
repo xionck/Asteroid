@@ -15,6 +15,8 @@ extends RefCounted
 ## 3 cibles errantes, voir tools/tests/banc.gd).
 ## Clé "objectifs": true = les objectifs à protéger restent (sinon ils sont
 ## retirés et les ennemis visent le joueur).
+## Clé "ennemis": [[scène, distance devant (m), décalage à droite (m)], …] = ennemis
+## posés face au robot au départ.
 ##   "detruire"          : "base" (tous les objectifs) ou "robot" : fin de partie
 ##
 ## Pour tester une nouvelle feature : ajouter un scénario ici, puis
@@ -101,6 +103,17 @@ const SCENARIOS := {
 			[1.0, "detruire", "base"],
 		],
 		"photos": [0.5, 1.5, 2.9],
+	},
+	"distance": {
+		"description": "Tireur (bleu, 30 m), Spray (violet, 16 m à gauche) et AOE (orange, 22 m à droite) face au robot immobile : annonces, projectiles rouges, gerbe, zone au sol.",
+		"ennemis": [
+			["res://scenes/enemy_tireur.tscn", 30.0, 0.0],
+			["res://scenes/enemy_spray.tscn", 16.0, -6.0],
+			["res://scenes/enemy_aoe.tscn", 22.0, 7.0],
+		],
+		"duree": 6.0,
+		"etapes": [],
+		"photos": [0.5, 1.5, 2.2, 2.8, 3.6, 5.5],
 	},
 	"virage": {
 		"description": "Sprint en tournant : la caméra suit-elle dans le virage ?",

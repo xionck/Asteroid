@@ -1,0 +1,80 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/enemy_tireur.gd" id="1_script"]
+[ext_resource type="Resource" path="res://data/ennemis/tireur.tres" id="2_data"]
+[ext_resource type="Script" path="res://scripts/health.gd" id="3_health"]
+[ext_resource type="Script" path="res://scripts/hurtbox.gd" id="4_hurtbox"]
+
+[sub_resource type="StandardMaterial3D" id="MatCorps"]
+albedo_color = Color(0.2, 0.7, 1, 1)
+roughness = 0.5
+
+[sub_resource type="CapsuleMesh" id="MeshCorps"]
+material = SubResource("MatCorps")
+radius = 0.45
+height = 1.6
+
+[sub_resource type="StandardMaterial3D" id="MatCanon"]
+albedo_color = Color(0.1, 0.12, 0.25, 1)
+
+[sub_resource type="CylinderMesh" id="MeshCanon"]
+material = SubResource("MatCanon")
+top_radius = 0.12
+bottom_radius = 0.16
+height = 0.9
+
+[sub_resource type="SphereMesh" id="MeshOeil"]
+material = SubResource("MatCanon")
+radius = 0.18
+height = 0.36
+
+[sub_resource type="CapsuleShape3D" id="ShapeCorps"]
+radius = 0.5
+height = 1.6
+
+[sub_resource type="CapsuleShape3D" id="ShapeHurtbox"]
+radius = 0.7
+height = 1.9
+
+[node name="EnemyTireur" type="CharacterBody3D" groups=["enemies"]]
+collision_layer = 4
+collision_mask = 7
+script = ExtResource("1_script")
+data = ExtResource("2_data")
+telegraph_color = Color(0.6, 0.9, 1, 1)
+min_range = 12.0
+telegraph_time = 0.6
+projectile_speed = 15.0
+projectile_lifetime = 2.0
+projectile_size = 0.5
+muzzle_height = 0.3
+spawn_height = 0.85
+
+[node name="Visuel" type="Node3D" parent="."]
+
+[node name="Corps" type="MeshInstance3D" parent="Visuel"]
+mesh = SubResource("MeshCorps")
+
+[node name="Canon" type="MeshInstance3D" parent="Visuel"]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0.3, -0.6)
+mesh = SubResource("MeshCanon")
+
+[node name="Oeil" type="MeshInstance3D" parent="Visuel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, -0.35)
+mesh = SubResource("MeshOeil")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("ShapeCorps")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("3_health")
+max_hp = 4.0
+
+[node name="Hurtbox" type="Area3D" parent="."]
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+script = ExtResource("4_hurtbox")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Hurtbox"]
+shape = SubResource("ShapeHurtbox")

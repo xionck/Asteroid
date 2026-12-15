@@ -94,7 +94,8 @@ Victoire : survivre à la dernière vague / tuer le boss.
   (`SpawnPoints`) ; un groupe sort d'un point tiré parmi les 3 plus proches du joueur à
   plus de 40 m (en éventail de 3 m). La vague finit quand tous ses ennemis sont morts,
   puis répit. HUD en haut : « Vague 2 / 3 — 5 ennemis », compte à rebours du répit.
-- **Proposé** (valeurs d'essai) : 3 vagues de Mêlée (4, 7 puis 10), première après 3 s,
+- **Proposé** (valeurs d'essai) : 3 vagues — 4 Mêlée ; 7 Mêlée + 2 Tireurs ; 10 Mêlée +
+  2 Tireurs + 2 Spray + 1 AOE. Première après 3 s,
   répit 5 s. Après la dernière : victoire (voir Fin de partie).
 
 ---
@@ -187,9 +188,8 @@ Forme provisoire : corps vert acide aplati et deux pinces violettes (primitives 
 PV 3 (3 balles du tir principal). Esquive : un pas de côté pendant la seconde
 moitié de l'annonce (vérifié par `test_vagues`).
 
-À revoir (vu dans les captures) : juste avant de frapper, plusieurs Mêlée peuvent
-encore se suivre en file devant le robot. Ceux qui ont une attaque prête se
-bloquent toujours entre eux (pas encore de répulsion).
+~~À revoir : plusieurs Mêlée prêts à frapper se suivaient en file devant le robot.~~
+**Fait** : ils s'écartent (voir « Écartement » plus bas).
 
 La cible errante `enemy.tscn` (`enemy.gd`) ne fait plus partie du jeu : elle sert
 de cible mobile aux tests et mesures (`tools/tests/banc.gd`).
@@ -197,6 +197,36 @@ de cible mobile aux tests et mesures (`tools/tests/banc.gd`).
 **Décidé** : les projectiles ennemis suivent la courbure de la lune, comme `bullet.gd` ;
 on réutilise le même script avec un `shooter` et une couche de collision différents.
 
+
+### Ennemis à distance — **Fait** (étape 4), valeurs **Proposé**
+
+Base commune `scripts/enemy_ranged.gd` (`EnemyRanged`, hérite d'`EnemyBase`) :
+`CHERCHE_CIBLE → APPROCHE → ANNONCE → ATTAQUE → RECUPERE`. Il marche jusqu'à sa
+portée (`attack_range`), recule sous `min_range`, s'écarte des autres ennemis et
+n'attaque qu'avec une ligne de tir dégagée (sinon il avance et contourne). L'annonce
+le fait clignoter ; sa visée suit la cible pendant la première moitié puis se fige.
+Projectiles ennemis : `scenes/enemy_bullet.tscn` (même `bullet.gd` que le joueur,
+couche projectiles ennemis, rouge-rose émissif) ; ils suivent la courbure et
+montent ou descendent juste assez pour arriver à la hauteur de la cible ; ils
+touchent le joueur et les objectifs. Pas d'anticipation : bouger suffit à esquiver.
+
+| Type | Forme provisoire | PV | Vitesse | Portée | Annonce | Attaque | Entre deux attaques |
+|---|---|---|---|---|---|---|---|
+| **Tireur** (`enemy_tireur`) | capsule bleue debout + canon | 4 | 7 m/s | tire entre 12 et 20 m | 0,6 s | 1 projectile, 15 m/s, 8 dégâts, portée 30 m | 2,5 s |
+| **Spray** (`enemy_spray`) | dôme violet aplati + buse | 6 | 6 m/s, tourne lentement (1,5 rad/s) | jusqu'à 9 m | 0,8 s | 3 salves de 5 projectiles en éventail de 50°, 12 m/s, 3 dégâts, portée 13 m ; ne tourne pas pendant la gerbe | 3,5 s |
+| **AOE** (`enemy_aoe`) | grosse boule orange + mortier | 15 | 4 m/s | jusqu'à 16 m, sans ligne de tir | 0,8 s | zone de 4 m de rayon au sol sur la cible (`scenes/aoe_zone.tscn`), explose 1,5 s après : 25 dégâts au joueur et aux objectifs dedans | 6 s |
+
+- Agro (§2) : Tireur 15 m, Spray 12 m, AOE 5 m seulement (il vise surtout la base).
+- La zone AOE ne passe pas par une Area3D : à l'explosion, elle mesure la distance
+  aux joueurs et au bord des objectifs. La couche `zones` reste libre pour les auras.
+- Vérifié par `tools/tests/test_ennemis.tscn` (22 vérifications : distance de tir,
+  dégâts, esquive, recul, mur, gerbe, flanc, objectifs, zone) et la capture « distance ».
+
+**Écartement — Fait** (`EnemyBase._separation_strafe`) : un ennemi à moins de 3 m
+(`separation_radius`) pousse les autres de côté ; pile dans l'axe, chacun part
+d'un côté différent. Les Mêlée prêts à frapper ne font plus la queue : deux Mêlée
+lancés l'un derrière l'autre s'écartent de 1,6 m et attaquent tous les deux. Ceux
+en passage libre sont ignorés.
 ### Boss — **Question**
 
 À décider : un boss toutes les N vagues, ou un seul boss final ? Proposition : un boss
@@ -380,6 +410,7 @@ docs/     ce document
 | `Health` (nœud composant, **existe**) | `max_hp`, `hp`, `take_damage(amount, source)`, signaux `damaged`, `died`. Utilisé par le joueur, les ennemis, les objectifs et les structures. |
 | `Hurtbox` (`Area3D`, **existe**) | Reçoit les projectiles et les attaques, relaie vers `Health`. Sur la couche de son propriétaire ; les balles ignorent les corps des persos et ne touchent que les Hurtbox (et le monde). |
 | `enemy_base.gd` + `EnemyData` (**existent**) | Base commune des 4 types d'ennemis (§5) : stats, PV, cible, rotation vers la cible, mort (signal `killed`). |
+| `EnemyRanged` (**existe**) | Base des ennemis à distance (Tireur, Spray, AOE) : portée, annonce, salves, projectiles ennemis. |
 | `WaveManager` (**existe**) | Lit les `WaveData`, fait apparaître les ennemis, signale le début et la fin des vagues. |
 | `GameState` (nœud de `main.tscn`, **existe**) | Victoire ou défaite, objectifs restants ; plus tard le score. |
 | `Objective` (**existe**) | Objectif à protéger accroché à un bâtiment du décor : PV, Hurtbox, signal `destroyed`. |
@@ -452,7 +483,7 @@ docs/     ce document
 1. **Combat de base** : `Health` / `Hurtbox`, dégâts des balles, mort de l'ennemi, HUD des PV.
 2. ~~**Ennemi Mêlée** + `WaveManager` simple → première boucle jouable.~~ **Fait.**
 3. ~~**Objectifs** à protéger + conditions de victoire et de défaite.~~ **Fait.**
-4. Ennemis **Tireur**, **Spray**, **AOE**.
+4. ~~Ennemis **Tireur**, **Spray**, **AOE**.~~ **Fait.**
 5. **Pouvoirs** (bouclier, trace brûlante, sprint amélioré).
 6. **Structures ennemies** de buff.
 7. **Game feel** (§3) en continu, à chaque étape.
@@ -464,17 +495,14 @@ docs/     ce document
 Suivi au quotidien : Google Sheet « GA_tasks »
 (https://docs.google.com/spreadsheets/d/1siwtjNvCatW-xlVhkPBaSpHQqSB56tXyaj6ygAOkSGo).
 
-### Reprise — point au 14/12/2026
+### Reprise — point au 15/12/2026
 
-Étapes 2 et 3 faites ; dernier commit `c79501e`, branche `feature/controller`
-(25 commits pas encore poussés sur GitHub). Protocole complet : tout est bon.
+Étapes 2, 3 et 4 faites (Mêlée, objectifs, Tireur / Spray / AOE, écartement),
+branche `feature/controller`. Protocole complet : tout est bon.
 
-À faire ensuite, dans l'ordre (détail dans le sheet, onglet « Tâches ») :
+Prochaines étapes :
 
-1. **T48** — pousser `feature/controller` (avec l'accord de l'équipe).
-2. **T49** — ennemi **Tireur** (début de l'étape 4) : hérite d'`EnemyBase`, stats dans
-   `data/ennemis/tireur.tres`, projectiles = `bullet.gd` avec `shooter` et couche
-   PROJ_E (16), attaque annoncée, ajout aux vagues, test et capture.
-3. **T50** Spray puis **T51** AOE.
-4. **T52** — Mêlée : répulsion entre ceux qui ont une attaque prête (voir §5 « À revoir »).
-5. **T53** — trancher la question 5 (§13) avant l'étape 5 (pouvoirs).
+1. **T53** — trancher la question 5 (§13) : les pouvoirs partagent-ils la jauge
+   d'énergie du sprint, ou ont-ils chacun leur recharge ? À décider avant l'étape 5.
+2. Étape 5 : **pouvoirs** (§4).
+3. Équilibrage des ennemis à distance en jouant (valeurs **Proposé** du §5).

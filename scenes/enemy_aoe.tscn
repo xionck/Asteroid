@@ -1,0 +1,68 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/enemy_aoe.gd" id="1_script"]
+[ext_resource type="Resource" path="res://data/ennemis/aoe.tres" id="2_data"]
+[ext_resource type="Script" path="res://scripts/health.gd" id="3_health"]
+[ext_resource type="Script" path="res://scripts/hurtbox.gd" id="4_hurtbox"]
+
+[sub_resource type="StandardMaterial3D" id="MatCorps"]
+albedo_color = Color(1, 0.45, 0.1, 1)
+roughness = 0.6
+
+[sub_resource type="SphereMesh" id="MeshCorps"]
+material = SubResource("MatCorps")
+radius = 1.2
+height = 2.4
+
+[sub_resource type="StandardMaterial3D" id="MatMortier"]
+albedo_color = Color(0.25, 0.1, 0.05, 1)
+
+[sub_resource type="CylinderMesh" id="MeshMortier"]
+material = SubResource("MatMortier")
+top_radius = 0.35
+bottom_radius = 0.45
+height = 0.9
+
+[sub_resource type="SphereShape3D" id="ShapeCorps"]
+radius = 1.2
+
+[sub_resource type="SphereShape3D" id="ShapeHurtbox"]
+radius = 1.4
+
+[node name="EnemyAOE" type="CharacterBody3D" groups=["enemies"]]
+collision_layer = 4
+collision_mask = 7
+script = ExtResource("1_script")
+data = ExtResource("2_data")
+telegraph_color = Color(1, 0.8, 0.4, 1)
+min_range = 6.0
+telegraph_time = 0.8
+recover_time = 1.0
+attack_angle_deg = 30.0
+spawn_height = 1.2
+
+[node name="Visuel" type="Node3D" parent="."]
+
+[node name="Corps" type="MeshInstance3D" parent="Visuel"]
+transform = Transform3D(1, 0, 0, 0, 0.85, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("MeshCorps")
+
+[node name="Mortier" type="MeshInstance3D" parent="Visuel"]
+transform = Transform3D(1, 0, 0, 0, 0.94, -0.34, 0, 0.34, 0.94, 0, 1.0, -0.2)
+mesh = SubResource("MeshMortier")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("ShapeCorps")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("3_health")
+max_hp = 15.0
+
+[node name="Hurtbox" type="Area3D" parent="."]
+collision_layer = 4
+collision_mask = 0
+monitoring = false
+script = ExtResource("4_hurtbox")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Hurtbox"]
+shape = SubResource("ShapeHurtbox")

@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="EnemyData" format=3]
+
+[ext_resource type="Script" path="res://scripts/enemy_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+display_name = "AOE"
+max_hp = 15.0
+move_speed = 4.0
+speed_variation = 0.1
+turn_speed = 1.5
+damage = 25.0
+attack_range = 16.0
+attack_cooldown = 6.0
+score = 40
+color = Color(1, 0.45, 0.1, 1)
+aggro_range = 5.0
+aggro_time = 3.0
