@@ -8,6 +8,7 @@ const MAIN := preload("res://scenes/main.tscn")
 const BANC := preload("res://tools/tests/banc.gd")
 const MELEE := preload("res://scenes/enemy_melee.tscn")
 const TIREUR := preload("res://scenes/enemy_tireur.tscn")
+const SPRAY := preload("res://scenes/enemy_spray.tscn")
 const BOUCLIER := preload("res://scenes/structure_bouclier.tscn")
 const ACCEL := preload("res://scenes/structure_acceleration.tscn")
 const NID := preload("res://scenes/structure_nid.tscn")
@@ -274,7 +275,8 @@ func _reperes() -> void:
 	m = hud.markers()
 	var by := {}
 	for k in m:
-		by[k.node] = k
+		for e in k.nodes:
+			by[e] = k
 	var c: Vector2 = hud.get_viewport_rect().size * 0.5
 	_check(m.size() == 4, "4 repères : derrière, à droite, derrière la crête, le Nid (%d)" % m.size())
 	_check(by.has(behind) and not by[behind].horizon and by[behind].pos.y > c.y * 1.6 and absf(by[behind].pos.x - c.x) < 40.0
@@ -294,7 +296,58 @@ func _reperes() -> void:
 		e.queue_free()
 	nest.get_node("Hurtbox").hit(100.0, _player)
 	await _frames(int(_hz * 1.6))
+	await _groupes(hud)
 	get_tree().root.size = size_before
+
+
+## Repères groupés : un paquet d'ennemis = une flèche « ×N ».
+func _groupes(hud) -> void:
+	var pack := [_spawn(MELEE, -40.0, -14.0, false), _spawn(MELEE, -42.0, -18.0, false),
+		_spawn(MELEE, -38.0, -17.0, false), _spawn(TIREUR, -41.0, -12.0, false)]
+	var line := [_spawn(SPRAY, 1.0, 25.0, false), _spawn(SPRAY, 1.0, 45.0, false)]
+	var lone := _spawn(MELEE, -25.0, 30.0, false)
+	await _frames(3)
+	var m: Array = hud.markers()
+	var by := {}
+	for k in m:
+		for e in k.nodes:
+			by[e] = k
+	var g: Dictionary = by.get(pack[0], {})
+	var nearest := INF
+	for e in pack:
+		nearest = minf(nearest, _player.global_position.distance_to(e.global_position))
+	_check(m.size() == 3, "3 repères : un paquet de 4, 2 Spray alignés, un isolé (%d)" % m.size())
+	_check(not g.is_empty() and g.count == 4 and pack.all(func(e): return by.get(e) == g),
+		"4 ennemis à quelques mètres les uns des autres : une seule flèche « ×4 » (%s)" % [g.get("count", 0)])
+	_check(not g.is_empty() and g.color == hud._color_of(pack[0]),
+		"sa couleur est celle du type le plus nombreux (3 Mêlée, 1 Tireur)")
+	_check(not g.is_empty() and absf(g.distance - nearest) < 0.1,
+		"elle affiche la distance du plus proche (%.1f m, attendu %.1f)" % [g.get("distance", -1.0), nearest])
+	_check(by.has(line[0]) and by.get(line[0]) == by.get(line[1]) and by[line[0]].count == 2,
+		"2 ennemis alignés dans la même direction (25 et 45 m) : une seule flèche « ×2 »")
+	_check(by.has(lone) and by[lone].count == 1, "un ennemi isolé garde sa flèche")
+	for e in pack + line + [lone]:
+		e.queue_free()
+	await _frames(2)
+	# Foule : 20 ennemis en 4 paquets de 5 = 4 flèches.
+	var crowd := []
+	for c in [Vector2(-45, 0), Vector2(0, -40), Vector2(0, 40), Vector2(-35, -35)]:
+		for o in [Vector2.ZERO, Vector2(2, 1.5), Vector2(-2, 1), Vector2(1, -2), Vector2(-1.5, -2)]:
+			crowd.append(_spawn(MELEE, c.x + o.x, c.y + o.y, false))
+	await _frames(3)
+	m = hud.markers()
+	_check(m.size() == 4 and m.all(func(k): return k.count == 5),
+		"20 ennemis en 4 paquets : 4 flèches « ×5 » au lieu de 20 (%d flèches)" % m.size())
+	# Une flèche de groupe vise le centre du paquet : elle ne doit pas en toucher une autre.
+	var touching := 0
+	for i in m.size():
+		for j in range(i + 1, m.size()):
+			if hud._touch(m[i], m[j]):
+				touching += 1
+	_check(touching == 0, "aucune flèche n'en touche une autre (%d paires)" % touching)
+	for e in crowd:
+		e.queue_free()
+	await _frames(2)
 
 
 # --- Vague : place près de la base, la vague attend la structure ----------------

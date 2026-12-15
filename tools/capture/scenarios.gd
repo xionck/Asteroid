@@ -137,7 +137,7 @@ const SCENARIOS := {
 		"photos": [0.4, 0.8, 2.5],
 	},
 	"reperes": {
-		"description": "Repères des ennemis qu'on ne voit pas, avec leur distance : devant derrière la crête = flèche vers le bas posée sur l'horizon ; hors de l'écran = flèche au bord (côtés, en bas = derrière), losange pour une structure ; le robot tourne sur lui-même à partir de 1,2 s.",
+		"description": "Repères des ennemis qu'on ne voit pas, avec leur distance : devant derrière la crête = flèche vers le bas posée sur l'horizon ; hors de l'écran = flèche au bord (côtés, en bas = derrière), losange pour une structure ; un paquet de 4 ennemis derrière à droite = une flèche « ×4 » ; le robot tourne sur lui-même à partir de 1,2 s.",
 		"structures": [
 			["res://scenes/structure_acceleration.tscn", -25.0, -12.0],
 		],
@@ -147,6 +147,10 @@ const SCENARIOS := {
 			["res://scenes/enemy_spray.tscn", 5.0, -32.0],
 			["res://scenes/enemy_aoe.tscn", 70.0, 6.0],
 			["res://scenes/enemy_melee.tscn", 14.0, 2.0],
+			["res://scenes/enemy_melee.tscn", -34.0, 18.0],
+			["res://scenes/enemy_melee.tscn", -36.0, 21.0],
+			["res://scenes/enemy_melee.tscn", -33.0, 22.0],
+			["res://scenes/enemy_spray.tscn", -37.0, 17.0],
 		],
 		"duree": 3.4,
 		"etapes": [
