@@ -693,34 +693,46 @@ docs/     ce document
 
 ## 14. Feuille de route proposée
 
-1. **Combat de base** : `Health` / `Hurtbox`, dégâts des balles, mort de l'ennemi, HUD des PV.
+1. ~~**Combat de base** : `Health` / `Hurtbox`, dégâts des balles, mort de l'ennemi, HUD des PV.~~ **Fait.**
 2. ~~**Ennemi Mêlée** + `WaveManager` simple → première boucle jouable.~~ **Fait.**
 3. ~~**Objectifs** à protéger + conditions de victoire et de défaite.~~ **Fait.**
 4. ~~Ennemis **Tireur**, **Spray**, **AOE**.~~ **Fait.**
 5. ~~**Pouvoirs** (bouclier, trace brûlante, sprint amélioré).~~ **Fait**, avec le panneau d'équipement.
 6. ~~**Structures ennemies** de buff.~~ **Fait** (Générateur de bouclier, Accélérateur, Nid).
-7. **Game feel** (§3) en continu, à chaque étape.
-8. Personnalisation avec effets de gameplay (`PartData`).
-9. Direction visuelle (test cel shading, bloom, modèles aliens).
-10. Boss.
-11. Multijoueur.
+7. **Game feel** (§3) en continu, à chaque étape : T77 à T81 (secousse caméra, impacts et morts, tir, déplacement, sons).
+8. Personnalisation avec effets de gameplay (`PartData`) : T82, après la question 4 du §13.
+9. Direction visuelle (test cel shading, bloom, modèles aliens) : T83, après la question 3.
+10. Boss : T84, après la question 2.
+11. Multijoueur : T85 (**Envisagé**, question 6).
 
 Suivi au quotidien : Google Sheet « GA_tasks »
 (https://docs.google.com/spreadsheets/d/1siwtjNvCatW-xlVhkPBaSpHQqSB56tXyaj6ygAOkSGo).
 
-### Reprise — point au 15/12/2026
+### Reprise — point au 15/12/2026 (fin de journée)
 
-Étapes 2 à 6 faites (Mêlée, objectifs, Tireur / Spray / AOE, écartement, pouvoirs et
-panneau d'équipement, structures ennemies), branche `feature/controller`. Protocole
-complet : tout est bon. Pour jouer : `bash tools/jouer.sh` (écran Philips ; les captures
-s'y ouvrent aussi).
-Après la 1re partie jouée (15/12) : sprint réduit de moitié (~10 m, 23 m/s) et mini-carte
-en globe en bas à droite (§3 ; les repères au bord de l'écran ont été essayés puis abandonnés).
+Étapes 1 à 6 faites (combat de base, Mêlée, objectifs, Tireur / Spray / AOE, écartement,
+pouvoirs et panneau d'équipement, structures ennemies), branche `feature/controller`,
+poussée sur GitHub. Protocole complet : tout est bon. Pour jouer : `bash tools/jouer.sh`
+(écran Philips ; les captures s'y ouvrent aussi).
 
-Prochaines étapes :
+Fait après les premières parties jouées (15/12, T67 à T76) :
+
+- sprint réduit de moitié (~10 m par sprint, 23 m/s) ;
+- corrections vues en jouant : Sprint offensif branché deux fois, balle d'un tireur mort
+  avant l'impact (aucun dégât), structure tombée trop près d'un bâtiment ;
+- **mini-carte** en globe en bas à droite (§3) : ennemis en points de couleur, agglomérés
+  quand ils sont proches (taille du point, sans chiffre), structures, objectifs, cercle
+  rouge autour du robot quand un ennemi est à moins de 12 m. Les repères au bord de
+  l'écran ont été essayés puis abandonnés (T69, T70, T72, T73).
+
+Prochaines tâches (Google Sheet « GA_tasks », statut « À faire ») :
 
 1. T61 : jouer chaque pouvoir et régler les valeurs **Proposé** du §4 (coûts 40 / 35 / 50 %,
    durées, dégâts de la trace et du sprint offensif, poussée de la bulle).
 2. T62 : équilibrer les ennemis et les vagues en jouant (valeurs **Proposé** du §5 et du §2,
    dont les structures : PV, rayon, bouclier 4, +30 %, ponte du Nid).
-3. Étape 7 : **game feel** (§3), puis étape 8 : personnalisation (`PartData`, §7).
+3. Étape 7, game feel (§3) : T77 secousse caméra (`add_trauma`), T78 impacts et morts des
+   ennemis, T79 tir, T80 déplacement, T81 sons.
+4. Étape 8, personnalisation (`PartData`, §7) : T82, après la question 4 du §13.
+5. Plus tard : T83 direction visuelle (question 3), T84 boss (question 2), T85 multijoueur
+   (**Envisagé**, question 6) ; T38 portée des armes par convergence (**Envisagé**, §6).
