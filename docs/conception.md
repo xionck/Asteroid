@@ -144,6 +144,13 @@ Chaque item est petit et isolé ; à ajouter progressivement :
 | **Bouclier** | Bloque les dégâts (frontal ou bulle) pendant quelques secondes | Durée 2–3 s, recharge 8–10 s ; repousse les ennemis au contact ? |
 | **Trace brûlante** | Le robot laisse au sol une traînée de feu qui inflige des dégâts sur la durée | Active pendant le sprint ? Durée de vie de la traînée 2–3 s |
 
+**Décidé** (15/12/2026) — **énergie commune** : tous les pouvoirs puisent dans la même
+jauge que le sprint (la barre d'énergie actuelle, `energy` dans `player.gd`). Chaque
+pouvoir a un coût (`energy_cost`) ; sans assez d'énergie, l'appui ne fait rien (comme
+le sprint). Choisir un pouvoir, c'est donc renoncer à un sprint : les coûts et la
+vitesse de recharge règlent l'équilibre. Les durées et recharges des « Pistes de
+réglage » ci-dessus deviennent des coûts en énergie.
+
 Implémentation proposée : un nœud `Ability` par pouvoir (script commun : `cooldown`,
 `duration`, `energy_cost`, signaux `activated` / `ended`), enfants d'un nœud `Abilities`
 du joueur. Les pièces du robot peuvent ajouter, remplacer ou modifier un pouvoir (§7).
@@ -472,7 +479,8 @@ docs/     ce document
 2. Boss : toutes les N vagues ou un boss final ? Combien ?
 3. Cel shading : oui / non (faire un test visuel d'abord).
 4. Personnalisation : entre les vagues, avant la partie seulement, ou par ramassage d'objets ?
-5. Les pouvoirs consomment-ils une jauge d'énergie commune ou ont-ils chacun leur recharge ?
+5. ~~Les pouvoirs consomment-ils une jauge d'énergie commune ou ont-ils chacun leur recharge ?~~
+   **Décidé** (15/12/2026) : une **jauge d'énergie commune**, celle du sprint (voir §4).
 6. Multijoueur : coop seulement ? Nombre de joueurs ?
 7. ~~Les ennemis tirent-ils des balles qui suivent la courbure ?~~ **Décidé** : oui.
 
@@ -502,7 +510,6 @@ branche `feature/controller`. Protocole complet : tout est bon.
 
 Prochaines étapes :
 
-1. **T53** — trancher la question 5 (§13) : les pouvoirs partagent-ils la jauge
-   d'énergie du sprint, ou ont-ils chacun leur recharge ? À décider avant l'étape 5.
-2. Étape 5 : **pouvoirs** (§4).
-3. Équilibrage des ennemis à distance en jouant (valeurs **Proposé** du §5).
+1. Étape 5 : **pouvoirs** (§4), avec la **jauge d'énergie commune** (T53, décidé
+   le 15/12) : sortir l'énergie de `player.gd` vers une brique partagée par les `Ability`.
+2. Équilibrage des ennemis à distance en jouant (valeurs **Proposé** du §5).
