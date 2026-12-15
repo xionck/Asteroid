@@ -274,17 +274,22 @@ func _reperes() -> void:
 	m = hud.markers()
 	var by := {}
 	for k in m:
-		for e in [behind, right, far, nest]:
-			if k[2] == hud._color_of(e) and not by.has(e):
-				by[e] = k
-				break
-	_check(m.size() == 4, "4 repères : derrière, à droite, derrière la courbure, le Nid (%d)" % m.size())
-	_check(by.has(behind) and by[behind][1].y > 0.9, "l'ennemi derrière le robot : repère en bas de l'écran")
-	_check(by.has(right) and by[right][1].x > 0.9, "l'ennemi à droite : repère à droite")
-	_check(by.has(far) and by[far][1].y < -0.9, "l'ennemi caché derrière la courbure de la lune, devant : repère en haut")
-	_check(by.has(nest) and by[nest][3] and by[nest][1].y > 0.5 and by[nest][1].x < -0.2,
+		by[k.node] = k
+	var c: Vector2 = hud.get_viewport_rect().size * 0.5
+	_check(m.size() == 4, "4 repères : derrière, à droite, derrière la crête, le Nid (%d)" % m.size())
+	_check(by.has(behind) and not by[behind].horizon and by[behind].pos.y > c.y * 1.6 and absf(by[behind].pos.x - c.x) < 40.0
+		and by[behind].dir.y > 0.9, "l'ennemi juste derrière le robot : flèche en bas au milieu, pointée vers le bas")
+	_check(by.has(right) and not by[right].horizon and by[right].pos.x > c.x * 1.6 and by[right].dir.x > 0.5,
+		"l'ennemi à droite : flèche au bord droit, pointée vers la droite")
+	_check(by.has(far) and by[far].horizon and by[far].dir == Vector2.DOWN and absf(by[far].pos.x - c.x) < 60.0
+		and by[far].pos.y > c.y * 0.4 and by[far].pos.y < c.y * 1.6,
+		"l'ennemi devant, caché derrière la crête : flèche vers le bas, posée sur l'horizon devant (%s)" % [by[far].pos if by.has(far) else "-"])
+	_check(by.has(nest) and by[nest].structure and not by[nest].horizon and by[nest].pos.x < c.x and by[nest].pos.y > c.y,
 		"le Nid (derrière, à gauche) : losange de structure en bas à gauche")
-	_check(by.has(behind) and by.has(far) and by[behind][4] > by[far][4], "plus proche = repère plus grand et plus opaque")
+	var high := m.filter(func(k): return not k.horizon and k.pos.y < c.y - 1.0)
+	_check(high.is_empty(), "aucune flèche de bord dans le haut de l'écran (%d)" % high.size())
+	_check(by.has(behind) and absf(by[behind].distance - 20.0) < 1.5, "la distance affichée est la vraie (%.1f m, attendu 20)" % [by[behind].distance if by.has(behind) else -1.0])
+	_check(by.has(behind) and by.has(far) and by[behind].near > by[far].near, "plus proche = repère plus grand et plus opaque")
 	for e in [behind, right, far]:
 		e.queue_free()
 	nest.get_node("Hurtbox").hit(100.0, _player)
