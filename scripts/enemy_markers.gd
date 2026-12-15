@@ -11,7 +11,8 @@ extends Control
 ##     milieu = juste derrière le robot. Jamais en haut de l'écran.
 ## Structure : un losange plus gros (c'est elle qu'il faut détruire). Plus il est
 ## proche, plus le repère est grand et opaque. Au-delà de `max_distance` m, rien.
-## Ennemis groupés : une seule flèche « ×N », voir markers().
+## Ennemis groupés : une seule flèche « ×N », voir markers() ; les repères ne
+## changent pas au moindre mouvement (groupes et apparitions avec hystérésis).
 ## Un ennemi visible à l'écran n'a pas de repère.
 
 @export var max_distance := 120.0      ## au-delà, pas de repère (m)
@@ -29,14 +30,24 @@ extends Control
 ## titre de la vague.
 @export var pin_min_y := 80.0
 @export_group("Groupes")
-## Ennemis à moins de ça (m) du plus proche d'entre eux : une seule flèche.
-@export var group_radius := 10.0
-## Repères à moins de ça (px) l'un de l'autre (même direction) : une seule flèche.
-@export var merge_pixels := 40.0
+## Un ennemi rejoint un groupe (ou en forme un avec un autre) quand il est à
+## moins de ça (m) de son centre : il faut vraiment être ensemble.
+@export var join_radius := 6.0
+## … et ne le quitte que s'il s'éloigne à plus de ça (m) du centre des autres.
+## L'écart entre les deux évite qu'un ennemi qui bouge un peu entre et sorte
+## sans arrêt du groupe.
+@export var leave_radius := 12.0
+## Un ennemi doit être visible (ou caché) depuis au moins ça (s) pour que son
+## repère disparaisse (ou apparaisse) : rien ne clignote quand il passe une
+## crête ou longe le bord de l'écran.
+@export var switch_delay := 0.3
 @export var group_growth := 0.12      ## flèche d'un groupe : + ça par ennemi en plus
 @export var group_max_growth := 1.5   ## … jusqu'à cette taille (× la flèche seule)
 
 var _player: Node3D = null
+var _shown := {}    # ennemi → { "on": repère affiché ?, "t": depuis quand l'inverse est vrai (s) }
+var _groups := []   # groupes d'un frame à l'autre : listes d'ennemis
+var _markers := []  # repères du frame
 
 
 func _ready() -> void:
@@ -45,28 +56,37 @@ func _ready() -> void:
 	_player = owner as Node3D
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_markers = _compute(delta)
 	queue_redraw()
 
 
-## Repères à dessiner. Chacun : `nodes` (les ennemis qu'il représente), `count`,
+## Repères du frame. Chacun : `nodes` (les ennemis qu'il représente), `count`,
 ## `pos` (pointe de la flèche, px), `dir` (sens de la flèche), `color`,
 ## `structure`, `distance` (m) et `near` (proximité 0..1) du plus proche,
 ## `horizon` (true = devant, caché par la crête ; false = au bord).
 ##
-## Groupes : pour ne pas surcharger l'écran, les ennemis proches les uns des
-## autres (à `group_radius` m du plus proche d'entre eux) ou dont les repères se
-## chevaucheraient (à `merge_pixels` px, ex. alignés dans la même direction) n'ont
-## qu'une flèche, pointée vers leur centre : couleur du type le plus nombreux,
-## nombre d'ennemis, distance du plus proche. Les structures restent à part.
+## Groupes : pour ne pas surcharger l'écran, les ennemis vraiment ensemble
+## (`join_radius`) n'ont qu'une flèche, vers leur centre : couleur du type le plus
+## nombreux, « ×N », distance du plus proche. Les groupes durent d'un frame à
+## l'autre et ne changent que sur un vrai changement (un ennemi qui s'éloigne de
+## plus de `leave_radius`, qui arrive, qui meurt ou qu'on voit). Les structures
+## restent à part.
 func markers() -> Array:
+	return _markers
+
+
+func _compute(delta: float) -> Array:
 	var ctx := _context()
 	if ctx.is_empty():
+		_shown.clear()
+		_groups.clear()
 		return []
 	var cam: Camera3D = ctx.cam
 	var planet: Node3D = ctx.planet
 	var out := []
 	var hidden := []
+	var seen := {}
 	var nodes := get_tree().get_nodes_in_group("enemies") + get_tree().get_nodes_in_group("enemy_structures")
 	for n in nodes:
 		var e := n as Node3D
@@ -77,15 +97,114 @@ func markers() -> Array:
 			continue
 		if _player.global_position.distance_to(e.global_position) > max_distance:
 			continue
+		seen[e] = true
 		var p := e.global_position + e.global_basis.y * 0.8
-		if _on_screen(cam, p, ctx.visible_rect) and not _behind_moon(cam.global_position, p, planet.global_position, ctx.ground_r):
+		var want := not (_on_screen(cam, p, ctx.visible_rect)
+				and not _behind_moon(cam.global_position, p, planet.global_position, ctx.ground_r))
+		if not _debounced(e, want, delta):
 			continue  # on le voit : pas de repère
 		if e is EnemyStructure:
 			out.append(_build([e], ctx))  # une structure garde toujours son repère
 		else:
 			hidden.append(e)
-	out.append_array(_grouped(hidden, ctx))
+	for e in _shown.keys():
+		if not seen.has(e):
+			_shown.erase(e)
+	_update_groups(hidden)
+	for g in _groups:
+		out.append(_build(g, ctx))
 	return out
+
+
+## Repère affiché pour `e` ? Bascule seulement si `want` reste vrai (ou faux)
+## `switch_delay` s. Un ennemi qui vient d'arriver prend tout de suite `want`.
+func _debounced(e: Node, want: bool, delta: float) -> bool:
+	if not _shown.has(e):
+		_shown[e] = {"on": want, "t": 0.0}
+		return want
+	var s: Dictionary = _shown[e]
+	if want == s.on:
+		s.t = 0.0
+	else:
+		s.t += delta
+		if s.t >= switch_delay:
+			s.on = want
+			s.t = 0.0
+	return s.on
+
+
+## Met à jour les groupes d'un frame à l'autre, avec les ennemis à repère :
+## 1) on retire ceux qui ne sont plus là (morts, visibles) ;
+## 2) un membre à plus de `leave_radius` m du centre des autres sort ;
+## 3) un ennemi seul rejoint le groupe dont le centre est à `join_radius` m,
+##    sinon il forme son propre groupe (d'un) ;
+## 4) deux groupes dont les centres sont à `join_radius` m fusionnent.
+func _update_groups(hidden: Array) -> void:
+	var here := {}
+	for e in hidden:
+		here[e] = true
+	var groups := []
+	for g in _groups:
+		var kept: Array = g.filter(func(e): return is_instance_valid(e) and here.has(e))
+		if not kept.is_empty():
+			groups.append(kept)
+	var loose := []
+	for g in groups:
+		if g.size() < 2:
+			continue
+		var leaving := []
+		for e in g:
+			var others := Vector3.ZERO
+			for o in g:
+				if o != e:
+					others += (o as Node3D).global_position
+			others /= g.size() - 1
+			if (e as Node3D).global_position.distance_to(others) > leave_radius:
+				leaving.append(e)
+		if leaving.size() == g.size():
+			leaving.pop_front()  # tous s'écartent : le premier garde le groupe
+		for e in leaving:
+			g.erase(e)
+			loose.append(e)
+	var placed := {}
+	for g in groups:
+		for e in g:
+			placed[e] = true
+	for e in hidden:
+		if not placed.has(e) and not loose.has(e):
+			loose.append(e)  # nouveau repère
+	for e in loose:
+		var best: Array = []
+		var best_d := join_radius
+		for g in groups:
+			var d := (e as Node3D).global_position.distance_to(_centroid(g))
+			if d <= best_d:
+				best = g
+				best_d = d
+		if best.is_empty():
+			groups.append([e])
+		else:
+			best.append(e)
+	var merged := true
+	while merged:
+		merged = false
+		for i in groups.size():
+			for j in range(i + 1, groups.size()):
+				if _centroid(groups[i]).distance_to(_centroid(groups[j])) <= join_radius:
+					groups[i].append_array(groups[j])
+					groups.remove_at(j)
+					merged = true
+					break
+			if merged:
+				break
+	_groups = groups
+
+
+func _centroid(g: Array) -> Vector3:
+	var c := Vector3.ZERO
+	for e in g:
+		c += (e as Node3D).global_position
+	return c / g.size()
 
 
 ## Caméra, écran et boussole du frame ; vide si on ne peut rien dessiner.
@@ -143,57 +262,6 @@ func _place(world: Vector3, ctx: Dictionary) -> Dictionary:
 	return {"horizon": false, "dir": (pos - center).normalized(), "pos": pos}
 
 
-## Regroupe les ennemis cachés. 1) En partant du plus proche, chaque ennemi pas
-## encore pris emmène ceux à `group_radius` m de lui, ou dont le repère tombe à
-## `merge_pixels` px du sien (pas de chaîne : un paquet tient dans un rayon).
-## 2) La flèche d'un groupe vise son centre : si elle touche alors une autre
-## flèche (moins de `merge_pixels` px), les deux fusionnent, jusqu'à ce qu'aucune
-## ne se touche.
-func _grouped(enemies: Array, ctx: Dictionary) -> Array:
-	var singles := []
-	for e in enemies:
-		singles.append(_build([e], ctx))
-	singles.sort_custom(func(a, b): return a.distance < b.distance)
-	var taken := []
-	taken.resize(singles.size())
-	taken.fill(false)
-	var groups := []
-	for i in singles.size():
-		if taken[i]:
-			continue
-		taken[i] = true
-		var lead: Dictionary = singles[i]
-		var lead_pos: Vector3 = lead.nodes[0].global_position
-		var members: Array = lead.nodes.duplicate()
-		for j in range(i + 1, singles.size()):
-			if taken[j]:
-				continue
-			var o: Dictionary = singles[j]
-			var close: bool = o.nodes[0].global_position.distance_to(lead_pos) <= group_radius
-			if close or _touch(o, lead):
-				taken[j] = true
-				members.append_array(o.nodes)
-		groups.append(lead if members.size() == 1 else _build(members, ctx))
-	var merged := true
-	while merged:
-		merged = false
-		for i in groups.size():
-			for j in range(i + 1, groups.size()):
-				if _touch(groups[i], groups[j]):
-					groups[i] = _build(groups[i].nodes + groups[j].nodes, ctx)
-					groups.remove_at(j)
-					merged = true
-					break
-			if merged:
-				break
-	return groups
-
-
-## Deux repères qui se chevaucheraient (même sorte, à `merge_pixels` px) ?
-func _touch(a: Dictionary, b: Dictionary) -> bool:
-	return a.horizon == b.horizon and a.pos.distance_to(b.pos) <= merge_pixels
-
-
 ## Le repère d'un ennemi seul ou d'un groupe : flèche vers son centre, couleur
 ## du type le plus nombreux (à égalité, celle du plus proche), distance et
 ## proximité du plus proche.
@@ -225,7 +293,7 @@ func _nearness(d: float) -> float:
 
 func _draw() -> void:
 	var font := get_theme_default_font()
-	for m in markers():
+	for m in _markers:
 		var tip: Vector2 = m["pos"]
 		var dir: Vector2 = m["dir"]
 		var near: float = m["near"]
