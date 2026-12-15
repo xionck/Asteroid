@@ -8,7 +8,6 @@ const MAIN := preload("res://scenes/main.tscn")
 const BANC := preload("res://tools/tests/banc.gd")
 const MELEE := preload("res://scenes/enemy_melee.tscn")
 const TIREUR := preload("res://scenes/enemy_tireur.tscn")
-const SPRAY := preload("res://scenes/enemy_spray.tscn")
 const BOUCLIER := preload("res://scenes/structure_bouclier.tscn")
 const ACCEL := preload("res://scenes/structure_acceleration.tscn")
 const NID := preload("res://scenes/structure_nid.tscn")
@@ -31,7 +30,6 @@ func _ready() -> void:
 	await _nid()
 	await _chute()
 	await _tirs()
-	await _reperes()
 	await _new_main(true)
 	await _vague()
 	print("TEST STRUCTURES : ", "OK" if _fails == 0 else "%d échec(s)" % _fails)
@@ -252,159 +250,6 @@ func _tirs() -> void:
 	_check(d > g.get_radius() - 0.2, "le robot se cogne à la structure au lieu de la traverser (%.1f m du centre)" % d)
 	g.get_node("Hurtbox").hit(100.0, _player)
 	await _frames(int(_hz * 1.6))
-
-
-# --- Repères des ennemis (HUD) -------------------------------------------------
-
-func _reperes() -> void:
-	# Sans écran, la fenêtre est minuscule et les repères ne se dessinent pas.
-	var size_before := get_tree().root.size
-	get_tree().root.size = Vector2i(1280, 720)
-	var hud = _player.get_node("HUD/Reperes")
-	print("  (fenêtre %s)" % [hud.get_viewport_rect().size])
-	var ahead := _spawn(MELEE, 10.0, 0.0, false)
-	await _frames(3)
-	var m: Array = hud.markers()
-	_check(m.is_empty(), "un ennemi visible devant le robot n'a pas de repère (%d)" % m.size())
-	ahead.queue_free()
-	var behind := _spawn(MELEE, -20.0, 0.0, false)
-	var right := _spawn(TIREUR, 2.0, 30.0, false)
-	var far := _spawn(MELEE, 70.0, 0.0, false)
-	var nest := _place(NID, -30.0, -10.0)
-	await _frames(3)
-	m = hud.markers()
-	var by := {}
-	for k in m:
-		for e in k.nodes:
-			by[e] = k
-	var c: Vector2 = hud.get_viewport_rect().size * 0.5
-	_check(m.size() == 4, "4 repères : derrière, à droite, derrière la crête, le Nid (%d)" % m.size())
-	_check(by.has(behind) and not by[behind].horizon and by[behind].pos.y > c.y * 1.6 and absf(by[behind].pos.x - c.x) < 40.0
-		and by[behind].dir.y > 0.9, "l'ennemi juste derrière le robot : flèche en bas au milieu, pointée vers le bas")
-	_check(by.has(right) and not by[right].horizon and by[right].pos.x > c.x * 1.6 and by[right].dir.x > 0.5,
-		"l'ennemi à droite : flèche au bord droit, pointée vers la droite")
-	_check(by.has(far) and by[far].horizon and by[far].dir == Vector2.DOWN and absf(by[far].pos.x - c.x) < 60.0
-		and by[far].pos.y > c.y * 0.4 and by[far].pos.y < c.y * 1.6,
-		"l'ennemi devant, caché derrière la crête : flèche vers le bas, posée sur l'horizon devant (%s)" % [by[far].pos if by.has(far) else "-"])
-	_check(by.has(nest) and by[nest].structure and not by[nest].horizon and by[nest].pos.x < c.x and by[nest].pos.y > c.y,
-		"le Nid (derrière, à gauche) : losange de structure en bas à gauche")
-	var high := m.filter(func(k): return not k.horizon and k.pos.y < c.y - 1.0)
-	_check(high.is_empty(), "aucune flèche de bord dans le haut de l'écran (%d)" % high.size())
-	_check(by.has(behind) and absf(by[behind].distance - 20.0) < 1.5, "la distance affichée est la vraie (%.1f m, attendu 20)" % [by[behind].distance if by.has(behind) else -1.0])
-	_check(by.has(behind) and by.has(far) and by[behind].near > by[far].near, "plus proche = repère plus grand et plus opaque")
-	for e in [behind, right, far]:
-		e.queue_free()
-	nest.get_node("Hurtbox").hit(100.0, _player)
-	await _frames(int(_hz * 1.6))
-	await _groupes(hud)
-	get_tree().root.size = size_before
-
-
-## Repères groupés : un paquet d'ennemis = une flèche « ×N », qui ne change pas
-## au moindre mouvement.
-func _groupes(hud) -> void:
-	var pack := [_spawn(MELEE, -40.0, -14.0, false), _spawn(MELEE, -42.0, -18.0, false),
-		_spawn(MELEE, -38.0, -17.0, false), _spawn(TIREUR, -41.0, -12.0, false)]
-	var line := [_spawn(SPRAY, 1.0, 25.0, false), _spawn(SPRAY, 1.0, 45.0, false)]
-	var lone := _spawn(MELEE, -25.0, 30.0, false)
-	await _frames(3)
-	var m: Array = hud.markers()
-	var by := _by_node(m)
-	var g: Dictionary = by.get(pack[0], {})
-	var nearest := INF
-	for e in pack:
-		nearest = minf(nearest, _player.global_position.distance_to(e.global_position))
-	_check(m.size() == 4, "4 repères : un paquet de 4, 2 Spray à 20 m l'un de l'autre, un isolé (%d)" % m.size())
-	_check(not g.is_empty() and g.count == 4 and pack.all(func(e): return by.get(e) == g),
-		"4 ennemis à quelques mètres les uns des autres : une seule flèche « ×4 » (%s)" % [g.get("count", 0)])
-	_check(not g.is_empty() and g.color == hud._color_of(pack[0]),
-		"sa couleur est celle du type le plus nombreux (3 Mêlée, 1 Tireur)")
-	_check(not g.is_empty() and absf(g.distance - nearest) < 0.1,
-		"elle affiche la distance du plus proche (%.1f m, attendu %.1f)" % [g.get("distance", -1.0), nearest])
-	_check(by.has(line[0]) and by.has(line[1]) and by[line[0]] != by[line[1]],
-		"2 ennemis à 20 m l'un de l'autre, même dans la même direction : pas groupés")
-	_check(by.has(lone) and by[lone].count == 1, "un ennemi isolé garde sa flèche")
-
-	# Le paquet s'agite (chacun bouge de ±2 m à chaque frame pendant 1 s) :
-	# toujours une seule flèche « ×4 », jamais de changement.
-	var homes := [Vector2(-40, -14), Vector2(-42, -18), Vector2(-38, -17), Vector2(-41, -12)]
-	var changes := 0
-	var prev := m.size()
-	for f in int(_hz):
-		for i in pack.size():
-			_move(pack[i], homes[i].x + randf_range(-2.0, 2.0), homes[i].y + randf_range(-2.0, 2.0))
-		await _frames(1)
-		m = hud.markers()
-		by = _by_node(m)
-		if m.size() != prev or by.get(pack[0], {}).get("count", 0) != 4:
-			changes += 1
-		prev = m.size()
-	_check(changes == 0, "un paquet qui s'agite garde la même flèche « ×4 » (%d changements en 1 s)" % changes)
-	for e in pack + line + [lone]:
-		e.queue_free()
-	await _frames(2)
-
-	# Hystérésis : deux ennemis se groupent à 6 m, restent groupés jusqu'à 12 m.
-	var a := _spawn(MELEE, -30.0, 0.0, false)
-	var b := _spawn(MELEE, -30.0, 5.0, false)
-	await _frames(3)
-	var n5: int = hud.markers().size()
-	_move(b, -30.0, 9.0)
-	await _frames(3)
-	var n9: int = hud.markers().size()
-	_move(b, -30.0, 14.0)
-	await _frames(3)
-	var n14: int = hud.markers().size()
-	_move(b, -30.0, 9.0)
-	await _frames(3)
-	var n9_back: int = hud.markers().size()
-	_move(b, -30.0, 5.0)
-	await _frames(3)
-	var n5_back: int = hud.markers().size()
-	_check(n5 == 1 and n9 == 1, "2 ennemis à 5 m : groupés, et toujours groupés à 9 m (%d puis %d flèches)" % [n5, n9])
-	_check(n14 == 2 and n9_back == 2 and n5_back == 1,
-		"séparés à 14 m, encore séparés en revenant à 9 m, regroupés à 5 m (%d, %d, %d flèches)" % [n14, n9_back, n5_back])
-	b.queue_free()
-
-	# Un ennemi qui passe un instant dans le champ (0,15 s) : son repère ne
-	# clignote pas ; visible plus longtemps (0,6 s), le repère disparaît.
-	await _frames(3)
-	var blinks := 0
-	_move(a, 12.0, 0.0)  # devant le robot : visible
-	for f in int(_hz * 0.15):
-		await _frames(1)
-		if hud.markers().is_empty():
-			blinks += 1
-	_move(a, -30.0, 0.0)
-	await _frames(3)
-	_check(blinks == 0 and hud.markers().size() == 1,
-		"vu 0,15 s seulement : le repère reste (%d frames sans repère)" % blinks)
-	_move(a, 12.0, 0.0)
-	await _frames(int(_hz * 0.6))
-	_check(hud.markers().is_empty(), "vu 0,6 s : le repère disparaît")
-	a.queue_free()
-	await _frames(2)
-
-	# Foule : 20 ennemis en 4 paquets de 5 = 4 flèches.
-	var crowd := []
-	for c in [Vector2(-45, 0), Vector2(0, -40), Vector2(0, 40), Vector2(-35, -35)]:
-		for o in [Vector2.ZERO, Vector2(2, 1.5), Vector2(-2, 1), Vector2(1, -2), Vector2(-1.5, -2)]:
-			crowd.append(_spawn(MELEE, c.x + o.x, c.y + o.y, false))
-	await _frames(3)
-	m = hud.markers()
-	_check(m.size() == 4 and m.all(func(k): return k.count == 5),
-		"20 ennemis en 4 paquets : 4 flèches « ×5 » au lieu de 20 (%d flèches)" % m.size())
-	for e in crowd:
-		e.queue_free()
-	await _frames(2)
-
-
-func _by_node(m: Array) -> Dictionary:
-	var by := {}
-	for k in m:
-		for e in k.nodes:
-			by[e] = k
-	return by
 
 
 # --- Vague : place près de la base, la vague attend la structure ----------------

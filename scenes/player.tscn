@@ -11,7 +11,7 @@
 [ext_resource type="Script" path="res://scripts/ability_shield.gd" id="9_bouclier"]
 [ext_resource type="Script" path="res://scripts/ability_trail.gd" id="10_trace"]
 [ext_resource type="Script" path="res://scripts/sprint_impact.gd" id="11_impact"]
-[ext_resource type="Script" path="res://scripts/enemy_markers.gd" id="12_reperes"]
+[ext_resource type="Script" path="res://scripts/minimap.gd" id="12_minicarte"]
 
 [sub_resource type="CapsuleShape3D" id="ShapeHurtbox"]
 radius = 0.8
@@ -43,9 +43,9 @@ current = true
 
 [node name="HUD" type="CanvasLayer" parent="."]
 
-[node name="Reperes" type="Control" parent="HUD"]
+[node name="MiniCarte" type="Control" parent="HUD"]
 mouse_filter = 2
-script = ExtResource("12_reperes")
+script = ExtResource("12_minicarte")
 
 [node name="Viseur" type="Control" parent="HUD"]
 mouse_filter = 2
