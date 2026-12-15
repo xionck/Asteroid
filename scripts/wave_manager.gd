@@ -23,6 +23,12 @@ signal enemies_left_changed(count: int)
 @export var spawn_choice_count := 3
 ## Les ennemis d'un groupe sortent en éventail autour du point (rayon, m).
 @export var spawn_scatter := 3.0
+## Structures ennemies (groupes `near_objectives`) : distance au centre d'un objectif
+## intact, entre ces deux valeurs (m).
+@export var structure_min_distance := 15.0
+@export var structure_max_distance := 25.0
+## Écart minimal (m) entre une structure et un objectif, une autre structure ou le joueur.
+@export var structure_clearance := 8.0
 
 var current := -1          # vague en cours (-1 = pas encore commencé)
 var alive := 0             # ennemis de la vague encore en vie
@@ -96,6 +102,14 @@ func _spawn(group: WaveGroup, point: Node3D) -> void:
 	to_spawn -= 1
 	var enemy := group.enemy.instantiate() as Node3D
 	var planet := get_tree().get_first_node_in_group("planets") as Node3D
+	if group.near_objectives and planet:
+		var place := near_objectives_place(planet)
+		if place != Transform3D.IDENTITY:
+			enemy.transform = place
+			track(enemy)
+			get_parent().add_child(enemy)
+			enemies_left_changed.emit(enemies_left())
+			return
 	var pos := point.global_position if point else Vector3.UP * 84.0
 	if planet:
 		var up := (pos - planet.global_position).normalized()
@@ -111,9 +125,18 @@ func _spawn(group: WaveGroup, point: Node3D) -> void:
 		enemy.transform = Transform3D(Basis.looking_at(look.normalized(), up), pos)
 	else:
 		enemy.position = pos
-	alive += 1
-	enemy.tree_exited.connect(_on_enemy_gone)
+	track(enemy)
 	get_parent().add_child(enemy)
+	enemies_left_changed.emit(enemies_left())
+
+
+## Compte `node` dans la vague en cours : elle ne finit pas tant qu'il existe
+## (ennemis, structures, larves d'un Nid). Sans vague en cours, ne fait rien.
+func track(node: Node) -> void:
+	if current < 0 or finished:
+		return
+	alive += 1
+	node.tree_exited.connect(_on_enemy_gone)
 	enemies_left_changed.emit(enemies_left())
 
 
@@ -161,5 +184,55 @@ func _pick_point(index: int) -> Node3D:
 func _far_from_objectives(pos: Vector3) -> bool:
 	for o in get_tree().get_nodes_in_group("objectives"):
 		if (o as Node3D).global_position.distance_to(pos) < min_objective_distance:
+			return false
+	return true
+
+
+## Place au sol (Transform3D, axe Y = le haut) près d'un objectif intact pris au
+## hasard : entre structure_min_distance et structure_max_distance m de son
+## centre, sur le sol de la lune (pas sur un rocher), à structure_clearance m au
+## moins des objectifs, des autres structures et du joueur. IDENTITY si rien.
+func near_objectives_place(planet: Node3D) -> Transform3D:
+	var objectives := get_tree().get_nodes_in_group("objectives").filter(
+			func(o): return o.health == null or not o.health.is_dead())
+	if objectives.is_empty():
+		return Transform3D.IDENTITY
+	var space := planet.get_world_3d().direct_space_state
+	var center := planet.global_position
+	var best := Transform3D.IDENTITY
+	for attempt in 24:
+		var o: Node3D = objectives[randi() % objectives.size()]
+		var up := (o.global_position - center).normalized()
+		var r := (o.global_position - center).length()
+		var side := up.cross(Vector3.RIGHT if absf(up.x) < 0.9 else Vector3.FORWARD).normalized()
+		side = side.rotated(up, randf() * TAU)
+		var a := randf_range(structure_min_distance, structure_max_distance) / r
+		var dir := (up * cos(a) + side * sin(a)).normalized()
+		var q := PhysicsRayQueryParameters3D.create(center + dir * (r + 40.0), center + dir * (r - 30.0),
+				CollisionLayers.MONDE | CollisionLayers.STRUCTURES_ENNEMIES)
+		var hit := space.intersect_ray(q)
+		if hit.is_empty():
+			continue
+		var fwd := side.cross(dir).normalized()
+		var place := Transform3D(Basis(fwd.cross(dir), dir, -fwd).orthonormalized(), hit.position)
+		if best == Transform3D.IDENTITY:
+			best = place
+		if not planet.is_ancestor_of(hit.collider):
+			continue  # un rocher, un bâtiment, une autre structure
+		if _place_is_clear(hit.position):
+			return place
+	return best
+
+
+func _place_is_clear(pos: Vector3) -> bool:
+	for o in get_tree().get_nodes_in_group("objectives"):
+		var orad: float = o.get_radius() if o.has_method("get_radius") else 3.0
+		if (o as Node3D).global_position.distance_to(pos) < orad + structure_clearance:
+			return false
+	for s in get_tree().get_nodes_in_group("enemy_structures"):
+		if (s as Node3D).global_position.distance_to(pos) < structure_clearance:
+			return false
+	for p in get_tree().get_nodes_in_group("players"):
+		if (p as Node3D).global_position.distance_to(pos) < structure_clearance:
 			return false
 	return true

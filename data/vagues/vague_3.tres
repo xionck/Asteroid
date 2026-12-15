@@ -6,6 +6,8 @@
 [ext_resource type="PackedScene" path="res://scenes/enemy_tireur.tscn" id="4_tireur"]
 [ext_resource type="PackedScene" path="res://scenes/enemy_spray.tscn" id="5_spray"]
 [ext_resource type="PackedScene" path="res://scenes/enemy_aoe.tscn" id="6_aoe"]
+[ext_resource type="PackedScene" path="res://scenes/structure_acceleration.tscn" id="7_accel"]
+[ext_resource type="PackedScene" path="res://scenes/structure_nid.tscn" id="8_nid"]
 
 [sub_resource type="Resource" id="G1"]
 script = ExtResource("2_group")
@@ -47,6 +49,24 @@ delay = 8.0
 interval = 1.0
 spawn_point = -1
 
+[sub_resource type="Resource" id="G6"]
+script = ExtResource("2_group")
+enemy = ExtResource("7_accel")
+count = 1
+delay = 3.0
+interval = 1.0
+spawn_point = -1
+near_objectives = true
+
+[sub_resource type="Resource" id="G7"]
+script = ExtResource("2_group")
+enemy = ExtResource("8_nid")
+count = 1
+delay = 9.0
+interval = 1.0
+spawn_point = -1
+near_objectives = true
+
 [resource]
 script = ExtResource("1_wave")
-groups = Array[ExtResource("2_group")]([SubResource("G1"), SubResource("G2"), SubResource("G3"), SubResource("G4"), SubResource("G5")])
+groups = Array[ExtResource("2_group")]([SubResource("G1"), SubResource("G2"), SubResource("G3"), SubResource("G4"), SubResource("G5"), SubResource("G6"), SubResource("G7")])

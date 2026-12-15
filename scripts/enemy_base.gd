@@ -28,9 +28,19 @@ var health: Health = null
 var _aggro_player: Node3D = null   # joueur qui l'a touché récemment
 var _aggro_left := 0.0             # temps restant de cette agro (s)
 var _visual: Node3D = null
+var _visual_scale := Vector3.ONE    # échelle de repos du visuel (Larve : plus petite)
 var _materials: Array[StandardMaterial3D] = []
 var _detour_dir := Vector3.ZERO    # direction du contournement (monde)
 var _detour_left := 0.0            # temps de contournement restant (s)
+var _buffs := {}                   # type de buff → structures qui le donnent
+var _base_move_speed := 0.0        # vitesse de marche sans buff (m/s)
+var _shield_granted := false       # le Générateur ne donne son bouclier qu'une fois
+var _shield_max := 0.0
+var _shield_store := 0.0           # bouclier restant, gardé hors du rayon
+var _shield_mesh: MeshInstance3D = null
+var _shield_mat: StandardMaterial3D = null
+var _shield_flash := 0.0
+var _speed_ring: MeshInstance3D = null
 
 
 func _ready() -> void:
@@ -43,10 +53,14 @@ func _ready() -> void:
 		if health:
 			health.max_hp = data.max_hp
 			health.hp = data.max_hp
+	_base_move_speed = move_speed
 	if health:
 		health.died.connect(_on_died)
 		health.damaged.connect(_on_damaged)
+		health.shield_hit.connect(_on_shield_hit)
 	_visual = get_node_or_null("Visuel") as Node3D
+	if _visual:
+		_visual_scale = _visual.scale
 	# Matériaux propres à cet ennemi (pour faire clignoter lui seul) ; le corps
 	# prend la couleur du type.
 	if _visual:
@@ -106,7 +120,8 @@ func _path_clear(point: Vector3) -> bool:
 	var to := point - global_position
 	to = (to - up * to.dot(up)).normalized()
 	var from := global_position + up * 0.5
-	var query := PhysicsRayQueryParameters3D.create(from, from + to * detour_clear_distance, CollisionLayers.MONDE, [get_rid()])
+	var mask := CollisionLayers.MONDE | CollisionLayers.STRUCTURES_ENNEMIES
+	var query := PhysicsRayQueryParameters3D.create(from, from + to * detour_clear_distance, mask, [get_rid()])
 	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
@@ -160,6 +175,7 @@ func has_line_of_fire(point: Vector3, from_height := 0.3) -> bool:
 
 func _physics_process(delta: float) -> void:
 	_aggro_left = maxf(_aggro_left - delta, 0.0)
+	_update_buff_visuals(delta)
 	super(delta)
 
 
@@ -240,3 +256,149 @@ func turn_toward(point: Vector3, delta: float) -> float:
 func _on_died(_source: Node) -> void:
 	killed.emit(self)
 	queue_free()
+
+
+# --- Buffs des structures ennemies (docs/conception.md §5) -------------------
+# Types : "bouclier" (Générateur de bouclier), "vitesse" (Accélérateur). Une
+# structure appelle add_buff quand l'ennemi entre dans son rayon, remove_buff
+# quand il en sort (ou quand elle est détruite).
+
+## La structure `source` donne le buff `kind`. Pas de cumul : deux structures du
+## même type comptent comme une seule.
+func add_buff(kind: String, source: Node) -> void:
+	var list: Array = _buffs.get(kind, [])
+	if source in list:
+		return
+	list.append(source)
+	_buffs[kind] = list
+	if list.size() == 1 and kind == "bouclier":
+		_shield_on(source)
+	_refresh_speed()
+
+
+func remove_buff(kind: String, source: Node) -> void:
+	var list: Array = _buffs.get(kind, [])
+	if not (source in list):
+		return
+	list.erase(source)
+	if list.is_empty():
+		_buffs.erase(kind)
+		if kind == "bouclier":
+			_shield_off()
+	_refresh_speed()
+
+
+func has_buff(kind: String) -> bool:
+	return _buffs.has(kind)
+
+
+## Multiplicateur des minuteries d'attaque (annonce, récupération, cadence de
+## tir) et de la vitesse de marche : 1 sans Accélérateur.
+func attack_speed_scale() -> float:
+	var best := 0.0
+	for s in _buffs.get("vitesse", []):
+		if is_instance_valid(s):
+			best = maxf(best, s.speed_bonus)
+	return 1.0 + best
+
+
+## Bouclier restant (0 = aucun, ou hors du rayon d'un Générateur).
+func shield_left() -> float:
+	return health.shield if health else 0.0
+
+
+func _refresh_speed() -> void:
+	move_speed = _base_move_speed * attack_speed_scale()
+
+
+## Entrée dans le rayon d'un Générateur : le bouclier n'est donné qu'une fois
+## par ennemi ; ce qui en reste revient s'il ressort puis rentre.
+func _shield_on(source: Node) -> void:
+	if health == null:
+		return
+	if not _shield_granted:
+		_shield_granted = true
+		_shield_max = source.shield_amount
+		_shield_store = _shield_max
+	health.shield = _shield_store
+
+
+func _shield_off() -> void:
+	if health == null:
+		return
+	_shield_store = health.shield
+	health.shield = 0.0
+
+
+func _on_shield_hit(amount: float, source: Node) -> void:
+	_shield_flash = 0.15
+	_on_damaged(amount, source)  # un coup sur le bouclier attire aussi l'ennemi
+
+
+## Bulle du bouclier (plus opaque quand il est plein, éclat quand il est
+## touché) et anneau orange sous un ennemi accéléré.
+func _update_buff_visuals(delta: float) -> void:
+	var shield := shield_left()
+	if shield > 0.0 and _shield_mesh == null:
+		_make_shield_mesh()
+	if _shield_mesh:
+		_shield_mesh.visible = shield > 0.0
+		_shield_flash = maxf(_shield_flash - delta, 0.0)
+		var ratio := shield / maxf(_shield_max, 0.01)
+		var a := 0.12 + 0.2 * ratio + (0.4 if _shield_flash > 0.0 else 0.0)
+		_shield_mat.albedo_color.a = a
+	var fast := has_buff("vitesse")
+	if fast and _speed_ring == null:
+		_make_speed_ring()
+	if _speed_ring:
+		_speed_ring.visible = fast
+		_speed_ring.rotate_object_local(Vector3.UP, 6.0 * delta)
+
+
+func _make_shield_mesh() -> void:
+	var sphere := SphereMesh.new()
+	var r := _body_radius() + 0.3
+	sphere.radius = r
+	sphere.height = r * 2.0
+	_shield_mat = StandardMaterial3D.new()
+	_shield_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_shield_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_shield_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_shield_mat.albedo_color = Color(0.35, 0.85, 1.0, 0.3)
+	sphere.material = _shield_mat
+	_shield_mesh = MeshInstance3D.new()
+	_shield_mesh.name = "BulleBouclier"
+	_shield_mesh.mesh = sphere
+	_shield_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_shield_mesh)
+
+
+func _make_speed_ring() -> void:
+	var torus := TorusMesh.new()
+	var r := _body_radius()
+	torus.inner_radius = r + 0.1
+	torus.outer_radius = r + 0.3
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(1.0, 0.65, 0.15)
+	torus.material = mat
+	_speed_ring = MeshInstance3D.new()
+	_speed_ring.name = "AnneauVitesse"
+	_speed_ring.mesh = torus
+	_speed_ring.position = Vector3(0.0, -spawn_height * 0.8, 0.0)
+	_speed_ring.scale = Vector3(1.0, 0.4, 1.0)
+	_speed_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_speed_ring)
+
+
+## Rayon approximatif du corps (m), lu sur la forme de la Hurtbox.
+func _body_radius() -> float:
+	var cs := get_node_or_null("Hurtbox/CollisionShape3D") as CollisionShape3D
+	if cs and cs.shape is SphereShape3D:
+		return (cs.shape as SphereShape3D).radius
+	if cs and cs.shape is CapsuleShape3D:
+		var c := cs.shape as CapsuleShape3D
+		return maxf(c.radius, c.height * 0.5)
+	if cs and cs.shape is BoxShape3D:
+		return (cs.shape as BoxShape3D).size.length() * 0.5
+	return 0.8

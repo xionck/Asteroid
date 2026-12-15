@@ -11,12 +11,17 @@ signal damaged(amount: float, source: Node)
 signal died(source: Node)
 ## Émis quand les PV changent (dégât ou soin) : pratique pour le HUD.
 signal hp_changed(hp: float, max_hp: float)
+## Émis quand le bouclier absorbe un coup (`amount` = part absorbée).
+signal shield_hit(amount: float, source: Node)
 
 @export var max_hp := 10.0  ## points de vie maximum
 ## Tant que c'est vrai, take_damage() ne fait rien (bouclier, apparition…).
 @export var invulnerable := false
 
 var hp := 0.0
+## Bouclier : points de dégâts absorbés AVANT les PV (ex. bouclier donné aux
+## ennemis par un Générateur de bouclier). 0 = pas de bouclier.
+var shield := 0.0
 
 
 func _ready() -> void:
@@ -28,10 +33,17 @@ func is_dead() -> bool:
 
 
 ## Inflige `amount` dégâts. `source` = celui qui a tiré / frappé (peut être null).
-## Retourne les dégâts réellement infligés.
+## Le bouclier absorbe d'abord ce qu'il peut. Retourne les PV réellement perdus.
 func take_damage(amount: float, source: Node = null) -> float:
 	if amount <= 0.0 or invulnerable or is_dead():
 		return 0.0
+	if shield > 0.0:
+		var absorbed := minf(shield, amount)
+		shield -= absorbed
+		amount -= absorbed
+		shield_hit.emit(absorbed, source)
+		if amount <= 0.0:
+			return 0.0
 	var dealt := minf(amount, hp)
 	hp -= dealt
 	damaged.emit(dealt, source)

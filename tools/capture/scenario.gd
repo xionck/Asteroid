@@ -61,6 +61,8 @@ func _ready() -> void:
 	_player.set_process_unhandled_input(false)
 	for e in _sc.get("ennemis", []):
 		_spawn_enemy(e[0], e[1], e[2])
+	for s in _sc.get("structures", []):
+		_spawn_structure(s[0], s[1], s[2])
 	var layer := CanvasLayer.new()
 	layer.layer = 100
 	add_child(layer)
@@ -108,6 +110,9 @@ func _apply(step: Array) -> void:
 		"detruire":
 			if step[2] == "robot":
 				_player.get_node("Health").take_damage(100000.0)
+			elif step[2] == "structures":
+				for s in get_tree().get_nodes_in_group("enemy_structures"):
+					s.health.take_damage(100000.0)
 			else:
 				for o in get_tree().get_nodes_in_group("objectives"):
 					o.health.take_damage(100000.0)
@@ -217,3 +222,24 @@ func _spawn_enemy(scene: String, dist: float, side: float) -> void:
 	var e := (load(scene) as PackedScene).instantiate() as Node3D
 	e.transform = Transform3D(Basis.looking_at(look.normalized(), dir), pos)
 	_main.add_child(e)
+
+
+## Structure ennemie qui tombe du ciel à `dist` m devant le robot, `side` m à droite.
+func _spawn_structure(scene: String, dist: float, side: float) -> void:
+	var planet: Node3D = get_tree().get_first_node_in_group("planets")
+	var p: Node3D = _player
+	var up: Vector3 = (p.global_position - planet.global_position).normalized()
+	var fwd: Vector3 = -p.global_basis.z
+	fwd = (fwd - up * fwd.dot(up)).normalized()
+	var pos: Vector3 = p.global_position + fwd * dist + fwd.cross(up) * side
+	var dir := (pos - planet.global_position).normalized()
+	var r := pos.distance_to(planet.global_position)
+	var q := PhysicsRayQueryParameters3D.create(planet.global_position + dir * (r + 30.0),
+			planet.global_position + dir * (r - 30.0), CollisionLayers.MONDE)
+	var hit := get_viewport().world_3d.direct_space_state.intersect_ray(q)
+	if not hit.is_empty():
+		pos = hit.position
+	var f := (fwd - dir * fwd.dot(dir)).normalized()
+	var s := (load(scene) as PackedScene).instantiate() as Node3D
+	s.transform = Transform3D(Basis(f.cross(dir), dir, -f).orthonormalized(), pos)
+	_main.add_child(s)

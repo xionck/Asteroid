@@ -22,6 +22,8 @@ extends RefCounted
 ##   "equipement"        : sélectionne une carte du panneau d'équipement (Bouclier,
 ##                         TraceBrulante, SprintOffensif), ou "lancer" la partie
 ## Clé "equipement": true = le panneau d'équipement reste (partie en pause au départ).
+## Clé "structures": [[scène, distance devant (m), décalage à droite (m)], …] = structures
+## ennemies qui tombent du ciel au départ. Commande "detruire" "structures" : les détruit.
 ##
 ## Pour tester une nouvelle feature : ajouter un scénario ici, puis
 ##   bash tools/protocole.sh capture <nom>
@@ -133,6 +135,25 @@ const SCENARIOS := {
 			[1.35, "relache", "shield"],
 		],
 		"photos": [0.4, 0.8, 2.5],
+	},
+	"structures": {
+		"description": "Structures ennemies : Générateur de bouclier (bleu), Accélérateur (orange) et Nid (violet) tombent du ciel, buffent les ennemis proches (rayons, bulles, anneaux), le Nid pond des larves ; destruction à 3,4 s.",
+		"structures": [
+			["res://scenes/structure_bouclier.tscn", 17.0, -7.0],
+			["res://scenes/structure_acceleration.tscn", 18.0, 7.0],
+			["res://scenes/structure_nid.tscn", 21.0, 0.5],
+		],
+		"ennemis": [
+			["res://scenes/enemy_tireur.tscn", 21.0, -10.0],
+			["res://scenes/enemy_spray.tscn", 22.0, -5.0],
+			["res://scenes/enemy_tireur.tscn", 22.0, 11.0],
+			["res://scenes/enemy_melee.tscn", 26.0, 7.0],
+		],
+		"duree": 4.6,
+		"etapes": [
+			[3.4, "detruire", "structures"],
+		],
+		"photos": [0.45, 1.1, 1.6, 2.9, 3.55, 4.3],
 	},
 	"pouvoirs": {
 		"description": "Trace brûlante (F) en roulant, sprint offensif à travers un Mêlée, puis (jauge remplie à 2,55 s) bouclier (E) contre les tirs d'un Tireur.",

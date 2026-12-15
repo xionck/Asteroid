@@ -50,7 +50,8 @@ var _aim := Vector3.ZERO  # point visé (monde), figé pendant la fin de l'annon
 
 
 func _physics_process(delta: float) -> void:
-	_update_state(delta)
+	# Accélérateur (structure ennemie) : toutes les minuteries d'attaque vont plus vite.
+	_update_state(delta * attack_speed_scale())
 	super(delta)
 
 

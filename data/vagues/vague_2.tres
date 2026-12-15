@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://scripts/wave_group.gd" id="2_group"]
 [ext_resource type="PackedScene" path="res://scenes/enemy_melee.tscn" id="3_melee"]
 [ext_resource type="PackedScene" path="res://scenes/enemy_tireur.tscn" id="4_tireur"]
+[ext_resource type="PackedScene" path="res://scenes/structure_bouclier.tscn" id="5_bouclier"]
 
 [sub_resource type="Resource" id="G1"]
 script = ExtResource("2_group")
@@ -29,6 +30,15 @@ delay = 6.0
 interval = 1.0
 spawn_point = -1
 
+[sub_resource type="Resource" id="G4"]
+script = ExtResource("2_group")
+enemy = ExtResource("5_bouclier")
+count = 1
+delay = 5.0
+interval = 1.0
+spawn_point = -1
+near_objectives = true
+
 [resource]
 script = ExtResource("1_wave")
-groups = Array[ExtResource("2_group")]([SubResource("G1"), SubResource("G2"), SubResource("G3")])
+groups = Array[ExtResource("2_group")]([SubResource("G1"), SubResource("G2"), SubResource("G3"), SubResource("G4")])

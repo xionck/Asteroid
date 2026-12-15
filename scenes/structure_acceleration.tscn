@@ -1,0 +1,113 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/enemy_structure.gd" id="1_script"]
+[ext_resource type="Script" path="res://scripts/health.gd" id="2_health"]
+[ext_resource type="Script" path="res://scripts/hurtbox.gd" id="3_hurtbox"]
+
+[sub_resource type="CylinderShape3D" id="ShapeCorps"]
+radius = 1.5
+height = 4.2
+
+[sub_resource type="CylinderShape3D" id="ShapeHurtbox"]
+radius = 2.2
+height = 5.2
+
+[sub_resource type="StandardMaterial3D" id="MatBase"]
+albedo_color = Color(0.16, 0.15, 0.2, 1)
+metallic = 0.4
+roughness = 0.6
+
+[sub_resource type="StandardMaterial3D" id="MatCoque"]
+albedo_color = Color(0.45, 0.27, 0.07, 1)
+metallic = 0.3
+roughness = 0.5
+
+[sub_resource type="StandardMaterial3D" id="MatLueur"]
+albedo_color = Color(1, 0.6, 0.15, 1)
+emission_enabled = true
+emission = Color(1, 0.6, 0.15, 1)
+emission_energy_multiplier = 1.5
+
+[sub_resource type="CylinderMesh" id="MeshSocle"]
+material = SubResource("MatBase")
+top_radius = 1.4
+bottom_radius = 1.8
+height = 0.6
+
+[sub_resource type="PrismMesh" id="MeshTour"]
+material = SubResource("MatCoque")
+size = Vector3(1.6, 3.4, 1.6)
+
+[sub_resource type="SphereMesh" id="MeshPointe"]
+material = SubResource("MatLueur")
+radius = 0.45
+height = 0.9
+
+[sub_resource type="BoxMesh" id="MeshHelice"]
+material = SubResource("MatLueur")
+size = Vector3(3.2, 0.12, 0.35)
+
+[sub_resource type="BoxMesh" id="MeshHelice2"]
+material = SubResource("MatLueur")
+size = Vector3(0.35, 0.12, 3.2)
+
+[sub_resource type="BoxMesh" id="MeshHelice3"]
+material = SubResource("MatLueur")
+size = Vector3(2.4, 0.1, 0.3)
+
+[node name="Accelerateur" type="StaticBody3D"]
+collision_layer = 64
+collision_mask = 0
+script = ExtResource("1_script")
+display_name = "Accélérateur"
+max_hp = 30.0
+color = Color(1, 0.6, 0.15, 1)
+buff_kind = "vitesse"
+radius = 12.0
+speed_bonus = 0.3
+beam_height = 3.9
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.1, 0)
+shape = SubResource("ShapeCorps")
+
+[node name="Health" type="Node" parent="."]
+script = ExtResource("2_health")
+
+[node name="Hurtbox" type="Area3D" parent="."]
+collision_layer = 64
+collision_mask = 0
+monitoring = false
+script = ExtResource("3_hurtbox")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Hurtbox"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.6, 0)
+shape = SubResource("ShapeHurtbox")
+
+[node name="Visuel" type="Node3D" parent="."]
+
+[node name="Socle" type="MeshInstance3D" parent="Visuel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0)
+mesh = SubResource("MeshSocle")
+
+[node name="Tour" type="MeshInstance3D" parent="Visuel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.3, 0)
+mesh = SubResource("MeshTour")
+
+[node name="Pointe" type="MeshInstance3D" parent="Visuel"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.9, 0)
+mesh = SubResource("MeshPointe")
+
+[node name="Tourne" type="Node3D" parent="Visuel"]
+
+[node name="Helice1" type="MeshInstance3D" parent="Visuel/Tourne"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+mesh = SubResource("MeshHelice")
+
+[node name="Helice2" type="MeshInstance3D" parent="Visuel/Tourne"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+mesh = SubResource("MeshHelice2")
+
+[node name="Helice3" type="MeshInstance3D" parent="Visuel/Tourne"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.8, 0)
+mesh = SubResource("MeshHelice3")

@@ -1,0 +1,26 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/enemy_melee.tscn" id="1_melee"]
+[ext_resource type="Resource" path="res://data/ennemis/larve.tres" id="2_data"]
+
+[sub_resource type="CapsuleShape3D" id="ShapeCorpsLarve"]
+radius = 0.35
+height = 0.8
+
+[sub_resource type="SphereShape3D" id="ShapeHurtboxLarve"]
+radius = 0.5
+
+[node name="EnemyLarve" instance=ExtResource("1_melee")]
+data = ExtResource("2_data")
+spawn_height = 0.4
+charge_speed = 18.0
+recover_time = 1.5
+
+[node name="Visuel" parent="."]
+transform = Transform3D(0.55, 0, 0, 0, 0.55, 0, 0, 0, 0.55, 0, 0, 0)
+
+[node name="CollisionShape3D" parent="."]
+shape = SubResource("ShapeCorpsLarve")
+
+[node name="CollisionShape3D" parent="Hurtbox"]
+shape = SubResource("ShapeHurtboxLarve")

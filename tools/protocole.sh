@@ -9,10 +9,13 @@
 # Résultat : rapports/rapport.md, rapports/captures/*.png, rapports/logs/*.txt
 # Code de sortie : 0 si tous les tests passent.
 # GODOT peut être changé : GODOT=/chemin/godot.exe bash tools/protocole.sh
+# Les fenêtres des captures s'ouvrent sur l'écran ECRAN (1 = Philips, à droite ;
+# ECRAN=0 bash tools/protocole.sh pour l'écran principal).
 
 set -u
 cd "$(dirname "$0")/.."
 GODOT="${GODOT:-C:/Users/samue/Desktop/Godot/Godot_v4.7.2-stable_win64_console.exe}"
+ECRAN="${ECRAN:-1}"
 OUT=rapports
 mkdir -p "$OUT/logs" "$OUT/captures"
 touch "$OUT/.gdignore"  # Godot n'importe pas les PNG du rapport
@@ -84,7 +87,7 @@ capture() {
 	local nom=$1
 	local log="$OUT/logs/capture_$nom.txt"
 	rm -f "$OUT/captures/$nom.png"
-	timeout 120 "$GODOT" --path . --resolution 1280x720 --fixed-fps 60 \
+	timeout 120 "$GODOT" --path . --screen "$ECRAN" --resolution 1280x720 --fixed-fps 60 \
 		res://tools/capture/scenario.tscn -- --scenario="$nom" > "$log" 2>&1
 	ligne "### $nom"
 	ligne "$(grep '^SCÉNARIO' "$log" | sed 's/^SCÉNARIO [^:]*: //')"

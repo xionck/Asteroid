@@ -94,8 +94,10 @@ Victoire : survivre à la dernière vague / tuer le boss.
   (`SpawnPoints`) ; un groupe sort d'un point tiré parmi les 3 plus proches du joueur à
   plus de 40 m (en éventail de 3 m). La vague finit quand tous ses ennemis sont morts,
   puis répit. HUD en haut : « Vague 2 / 3 — 5 ennemis », compte à rebours du répit.
-- **Proposé** (valeurs d'essai) : 3 vagues — 4 Mêlée ; 7 Mêlée + 2 Tireurs ; 10 Mêlée +
-  2 Tireurs + 2 Spray + 1 AOE. Première après 3 s,
+- **Proposé** (valeurs d'essai) : 3 vagues — 4 Mêlée ; 7 Mêlée + 2 Tireurs + 1 Générateur
+  de bouclier (à 5 s) ; 10 Mêlée + 2 Tireurs + 2 Spray + 1 AOE + 1 Accélérateur (à 3 s) + 1 Nid
+  (à 9 s). Les structures tombent près de la base (§5) et comptent dans la vague, comme les
+  larves d'un Nid : la vague ne finit pas tant qu'il en reste. Première après 3 s,
   répit 5 s. Après la dernière : victoire (voir Fin de partie).
 
 ---
@@ -403,9 +405,56 @@ leur rayon** tant qu'ils ne sont pas détruits.
 | Autres pistes | Soin sur la durée, renfort de dégâts, apparition de petits ennemis (nid) |
 
 - Implémentation : `Area3D` de rayon R ; à l'entrée et à la sortie, appliquer ou retirer
-  un `Buff` sur l'ennemi (empilable ou non, à préciser). Lien visuel (rayon lumineux)
+  un `Buff` sur l'ennemi. Lien visuel (rayon lumineux)
   entre la structure et chaque ennemi buffé, pour qu'on comprenne quoi détruire.
 - Elles ont des PV, et une destruction satisfaisante (grosse explosion = récompense).
+
+**Décidé** (15/12/2026), **Fait** (étape 6) :
+
+- Trois structures : **Générateur de bouclier**, **Accélérateur**, **Nid**.
+- Elles **tombent du ciel près de la base**, entre 15 et 25 m d'un objectif intact (sur
+  le sol de la lune, à 8 m au moins des objectifs, des autres structures et du robot).
+  Une ombre au sol annonce l'impact ; invulnérables et sans effet pendant la chute (0,9 s).
+- Bouclier du Générateur : **une seule fois par ennemi** (pas de recharge). Hors du rayon,
+  ce qui en reste est inactif ; il revient tel quel si l'ennemi rentre.
+- **Pas de cumul** : deux structures du même type comptent comme une.
+
+| Structure | Effet | Valeurs (**Proposé**) |
+|---|---|---|
+| Générateur de bouclier (bleu) | Chaque ennemi dans le rayon a un bouclier qui absorbe les dégâts avant ses PV (bulle bleue autour de lui, éclat quand elle est touchée) | 40 PV ; rayon 12 m ; bouclier 4 |
+| Accélérateur (orange) | Marche **et** minuteries d'attaque (annonce, récupération, cadence de tir) +30 % (anneau orange sous l'ennemi) | 30 PV ; rayon 12 m ; +30 % |
+| Nid (violet) | Pond une **larve** (petit Mêlée : 1 PV, 11 m/s, 4 dégâts, charge à 5 m) toutes les 4 s, au plus 4 vivantes ; les larves restent après sa destruction | 50 PV ; 1re larve 1,5 s après la pose |
+
+Rayons lumineux de la couleur de la structure vers chaque ennemi buffé, cercle au sol
+montrant la portée. À la destruction : boule de feu, éclair et débris. Les balles du
+joueur touchent les structures ; le robot et les ennemis s'y cognent (les ennemis les
+contournent). Code : `scripts/enemy_structure.gd` (base, aura, rayons, chute),
+`scripts/structure_nest.gd`, `scripts/explosion.gd` ; buffs dans `enemy_base.gd`
+(`add_buff`, `remove_buff`, `attack_speed_scale`) ; bouclier dans `Health.shield`.
+Vérifié par `tools/tests/test_structures.tscn` et la capture « structures ».
+
+```mermaid
+stateDiagram-v2
+    state "CHUTE<br/>0,9 s, ombre au sol<br/>invulnérable, sans effet" as Chute
+    state "ACTIVE<br/>aura : buff aux ennemis dans le rayon<br/>Nid : pond des larves" as Active
+    state "DÉTRUITE<br/>buffs retirés, explosion" as Detruite
+    [*] --> Chute : la vague la fait apparaître près de la base
+    Chute --> Active : posée au sol
+    Active --> Detruite : PV à 0
+    Detruite --> [*]
+```
+
+```mermaid
+flowchart TD
+    E["Un ennemi entre dans le rayon"] --> T{"Type de structure ?"}
+    T -- Accélérateur --> V["Vitesse et cadence x 1,3<br/>(une seule fois, même avec 2 Accélérateurs)"]
+    T -- Générateur --> D{"Déjà reçu un bouclier ?"}
+    D -- non --> B["Bouclier plein (4)"]
+    D -- oui --> R["Ce qui reste du premier<br/>(pas de recharge)"]
+    V --> S["Il sort du rayon, ou la structure est détruite :<br/>buff retiré (gardé si une autre du même type le couvre)"]
+    B --> S
+    R --> S
+```
 
 ---
 
@@ -574,6 +623,7 @@ docs/     ce document
 | `Objective` (**existe**) | Objectif à protéger accroché à un bâtiment du décor : PV, Hurtbox, signal `destroyed`. |
 | `Events` (autoload, bus de signaux) | `enemy_killed`, `objective_damaged`… pour découpler le HUD et les effets. |
 | `Energy` + `Ability` (**existent**) | Jauge d'énergie commune et base des pouvoirs (§4). |
+| `EnemyStructure` (**existe**) | Structure ennemie de buff (§5) : chute, aura, rayons, destruction ; buffs reçus par `EnemyBase` (`add_buff` / `remove_buff`), bouclier dans `Health.shield`. |
 | `ProjectilePool` | Réutilise les balles au lieu de faire `instantiate()` / `queue_free()` en continu. |
 
 ### Groupes
@@ -590,7 +640,7 @@ docs/     ce document
 | 4 | projectiles_joueur | touchent : monde, ennemis, structures ennemies |
 | 5 | projectiles_ennemis | touchent : monde, joueur, objectifs |
 | 6 | objectifs | |
-| 7 | structures_ennemies | |
+| 7 | structures_ennemies | corps et Hurtbox des structures ennemies : le robot et les ennemis s'y cognent, les balles du joueur les touchent, celles des ennemis les traversent |
 | 8 | zones | auras de buff, zones AOE, trace brûlante |
 
 ---
@@ -646,7 +696,7 @@ docs/     ce document
 3. ~~**Objectifs** à protéger + conditions de victoire et de défaite.~~ **Fait.**
 4. ~~Ennemis **Tireur**, **Spray**, **AOE**.~~ **Fait.**
 5. ~~**Pouvoirs** (bouclier, trace brûlante, sprint amélioré).~~ **Fait**, avec le panneau d'équipement.
-6. **Structures ennemies** de buff.
+6. ~~**Structures ennemies** de buff.~~ **Fait** (Générateur de bouclier, Accélérateur, Nid).
 7. **Game feel** (§3) en continu, à chaque étape.
 8. Personnalisation avec effets de gameplay (`PartData`).
 9. Direction visuelle (test cel shading, bloom, modèles aliens).
@@ -658,13 +708,15 @@ Suivi au quotidien : Google Sheet « GA_tasks »
 
 ### Reprise — point au 15/12/2026
 
-Étapes 2 à 5 faites (Mêlée, objectifs, Tireur / Spray / AOE, écartement, pouvoirs et
-panneau d'équipement), branche `feature/controller`. Protocole complet : tout est bon.
-Pour jouer : `bash tools/jouer.sh` (écran Philips).
+Étapes 2 à 6 faites (Mêlée, objectifs, Tireur / Spray / AOE, écartement, pouvoirs et
+panneau d'équipement, structures ennemies), branche `feature/controller`. Protocole
+complet : tout est bon. Pour jouer : `bash tools/jouer.sh` (écran Philips ; les captures
+s'y ouvrent aussi).
 
 Prochaines étapes :
 
-1. Jouer chaque pouvoir et régler les valeurs **Proposé** du §4 (coûts 40 / 35 / 50 %,
+1. T61 : jouer chaque pouvoir et régler les valeurs **Proposé** du §4 (coûts 40 / 35 / 50 %,
    durées, dégâts de la trace et du sprint offensif, poussée de la bulle).
-2. Équilibrage des ennemis à distance en jouant (valeurs **Proposé** du §5).
-3. Étape 6 : **structures ennemies** de buff (§5).
+2. T62 : équilibrer les ennemis et les vagues en jouant (valeurs **Proposé** du §5 et du §2,
+   dont les structures : PV, rayon, bouclier 4, +30 %, ponte du Nid).
+3. Étape 7 : **game feel** (§3), puis étape 8 : personnalisation (`PartData`, §7).

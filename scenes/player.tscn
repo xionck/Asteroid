@@ -22,7 +22,7 @@ height = 1.5
 
 [node name="Player" type="CharacterBody3D" unique_id=650550798 groups=["players"] node_paths=PackedStringArray("slope_visual")]
 collision_layer = 2
-collision_mask = 5
+collision_mask = 69
 script = ExtResource("1_player")
 slope_visual = NodePath("Robot")
 move_speed = 9.2

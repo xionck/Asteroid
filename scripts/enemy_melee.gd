@@ -60,7 +60,8 @@ var _ghost := false
 
 
 func _physics_process(delta: float) -> void:
-	_update_state(delta)
+	# Accélérateur (structure ennemie) : toutes les minuteries d'attaque vont plus vite.
+	_update_state(delta * attack_speed_scale())
 	super(delta)
 
 
@@ -69,7 +70,7 @@ func _set_state(s: State) -> void:
 	_state_time = 0.0
 	_set_glow(0.0)
 	if _visual:
-		_visual.scale = Vector3.ONE
+		_visual.scale = _visual_scale
 	if s == State.CHARGE:
 		_has_hit = false
 		_cooldown_left = data.attack_cooldown if data else 6.0
@@ -109,7 +110,7 @@ func _update_state(delta: float) -> void:
 			var t := _state_time / maxf(telegraph_time, 0.01)
 			_set_glow(0.5 + 0.5 * sin(t * TAU * 3.0))  # 3 clignotements
 			if _visual:
-				_visual.scale = Vector3.ONE * lerpf(1.0, telegraph_scale, minf(t * 2.0, 1.0))
+				_visual.scale = _visual_scale * lerpf(1.0, telegraph_scale, minf(t * 2.0, 1.0))
 			if _state_time >= telegraph_time:
 				_set_state(State.CHARGE)
 		State.CHARGE:

@@ -14,6 +14,7 @@ bash tools/protocole.sh mesures          # mesures chiffrées (caméra, envol au
 
 Pour jouer soi-même (test à la main) : `bash tools/jouer.sh` lance le jeu sur l'écran
 Philips (écran 1, à droite) ; `ECRAN=0 bash tools/jouer.sh` sur l'écran principal.
+Les fenêtres des captures s'ouvrent aussi sur l'écran `ECRAN` (1 par défaut).
 
 Code de sortie 0 = tout est bon. Résultats dans `rapports/` (non versionné) :
 
@@ -56,6 +57,8 @@ Code de sortie 0 = tout est bon. Résultats dans `rapports/` (non versionné) :
    `"equipement"` choisit une carte puis `"lancer"` (voir « equipement »), comme
    `BANC.prepare(main, cibles, objectifs, true)` dans un test. La commande
    `"energie"` remplit la jauge (voir « pouvoirs »).
+   La clé `"structures"` fait tomber des structures ennemies devant le robot (même format
+   que `"ennemis"`), et `"detruire"` `"structures"` les détruit (voir « structures »).
 3. `bash tools/protocole.sh` puis lire `rapports/rapport.md` et les planches.
 4. Après chaque commit : envoyer le rapport et les planches utiles sur le
    téléphone, et mettre à jour le sheet GA_tasks.
