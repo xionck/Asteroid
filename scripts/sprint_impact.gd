@@ -51,7 +51,9 @@ func _pass_through() -> void:
 			player.add_collision_exception_with(e)
 			e.add_collision_exception_with(player)
 			_passing.append(e)
-			e.tree_exiting.connect(_forget.bind(e), CONNECT_ONE_SHOT)
+			var cb := _forget.bind(e)
+			if not e.tree_exiting.is_connected(cb):
+				e.tree_exiting.connect(cb, CONNECT_ONE_SHOT)
 
 
 func _end_pass_through() -> void:
@@ -59,6 +61,10 @@ func _end_pass_through() -> void:
 		if is_instance_valid(e):
 			player.remove_collision_exception_with(e)
 			e.remove_collision_exception_with(player)
+			# Débranché ici : sinon, au sprint suivant, on le brancherait une 2e fois.
+			var cb := _forget.bind(e)
+			if e.tree_exiting.is_connected(cb):
+				e.tree_exiting.disconnect(cb)
 	_passing.clear()
 
 

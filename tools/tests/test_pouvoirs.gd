@@ -211,6 +211,25 @@ func _sprint() -> void:
 	_check(hs.hp == hp_before, "(témoin) en marchant contre un ennemi, pas de dégât")
 	s.queue_free()
 
+	# Deux sprints de suite avec un ennemi qui survit (loin) : un seul branchement
+	# de son signal pendant le sprint, aucun après (erreur « already connected »).
+	var impact := _player.get_node("Pouvoirs/SprintOffensif")
+	var far := _spawn(MELEE, 40.0, 25.0)
+	var during := []
+	var after := []
+	Input.action_press("forward")
+	for k in 2:
+		_energy.value = 1.0
+		await _tap("sprint")
+		await _frames(3)
+		during.append(_links(far, impact))
+		await _frames(int(_hz * 0.8))
+		after.append(_links(far, impact))
+	Input.action_release("forward")
+	_check(during == [1, 1] and after == [0, 0],
+		"deux sprints de suite : un ennemi survivant est branché une fois pendant, plus après (%s / %s)" % [during, after])
+	far.queue_free()
+
 
 # --- Panneau d'équipement -------------------------------------------------
 
@@ -299,6 +318,11 @@ func _key(code: Key) -> void:
 
 
 # --- Outils -----------------------------------------------------------------
+
+## Branchements du signal tree_exiting de `e` vers le Sprint offensif.
+func _links(e: Node, impact: Node) -> int:
+	return e.tree_exiting.get_connections().filter(func(c): return c.callable.get_object() == impact).size()
+
 
 func _tap(action: String) -> void:
 	Input.action_press(action)

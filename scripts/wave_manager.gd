@@ -190,8 +190,9 @@ func _far_from_objectives(pos: Vector3) -> bool:
 
 ## Place au sol (Transform3D, axe Y = le haut) près d'un objectif intact pris au
 ## hasard : entre structure_min_distance et structure_max_distance m de son
-## centre, sur le sol de la lune (pas sur un rocher), à structure_clearance m au
-## moins des objectifs, des autres structures et du joueur. IDENTITY si rien.
+## centre, sur le sol de la lune (pas sur un rocher), à structure_min_distance m au
+## moins du centre de CHAQUE objectif et structure_clearance m de leur bord, des
+## autres structures et du joueur. IDENTITY si rien.
 func near_objectives_place(planet: Node3D) -> Transform3D:
 	var objectives := get_tree().get_nodes_in_group("objectives").filter(
 			func(o): return o.health == null or not o.health.is_dead())
@@ -200,7 +201,7 @@ func near_objectives_place(planet: Node3D) -> Transform3D:
 	var space := planet.get_world_3d().direct_space_state
 	var center := planet.global_position
 	var best := Transform3D.IDENTITY
-	for attempt in 24:
+	for attempt in 48:
 		var o: Node3D = objectives[randi() % objectives.size()]
 		var up := (o.global_position - center).normalized()
 		var r := (o.global_position - center).length()
@@ -227,8 +228,9 @@ func near_objectives_place(planet: Node3D) -> Transform3D:
 func _place_is_clear(pos: Vector3) -> bool:
 	for o in get_tree().get_nodes_in_group("objectives"):
 		var orad: float = o.get_radius() if o.has_method("get_radius") else 3.0
-		if (o as Node3D).global_position.distance_to(pos) < orad + structure_clearance:
-			return false
+		var od := (o as Node3D).global_position.distance_to(pos)
+		if od < structure_min_distance or od < orad + structure_clearance:
+			return false  # trop près d'un bâtiment de la base, pas seulement de celui visé
 	for s in get_tree().get_nodes_in_group("enemy_structures"):
 		if (s as Node3D).global_position.distance_to(pos) < structure_clearance:
 			return false

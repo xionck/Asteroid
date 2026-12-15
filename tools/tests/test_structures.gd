@@ -272,13 +272,13 @@ func _vague() -> void:
 	if n == null:
 		return
 	var rest: Vector3 = n._rest.origin
-	var best := INF
-	var edge := INF
+	var best := INF   # objectif le plus proche (centre)
+	var edge := INF   # bord d'objectif le plus proche
 	for o in get_tree().get_nodes_in_group("objectives"):
 		best = minf(best, o.global_position.distance_to(rest))
 		edge = minf(edge, o.global_position.distance_to(rest) - o.get_radius())
-	_check(best >= 14.0 and best <= 26.0 and edge >= 7.9,
-		"elle tombe entre 15 et 25 m d'un objectif (%.1f m du centre, %.1f m du bord)" % [best, edge])
+	_check(best >= 14.9 and best <= 25.1 and edge >= 7.9,
+		"elle tombe entre 15 et 25 m de la base, à 15 m au moins de chaque objectif (%.1f m du centre le plus proche, %.1f m du bord)" % [best, edge])
 	n.spawn_interval = 0.5
 	await _frames(int(_hz * (n.drop_time + n.first_delay + 0.2)))
 	_check(wm.enemies_left() == 2, "le Nid et sa larve comptent dans la vague (%d restants)" % wm.enemies_left())
