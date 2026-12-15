@@ -7,6 +7,10 @@
 [ext_resource type="Script" path="res://scripts/hurtbox.gd" id="5_hurtbox"]
 [ext_resource type="Script" path="res://scripts/energy_bar.gd" id="6_energie"]
 [ext_resource type="Script" path="res://scripts/hp_bar.gd" id="7_vie"]
+[ext_resource type="Script" path="res://scripts/energy.gd" id="8_energie"]
+[ext_resource type="Script" path="res://scripts/ability_shield.gd" id="9_bouclier"]
+[ext_resource type="Script" path="res://scripts/ability_trail.gd" id="10_trace"]
+[ext_resource type="Script" path="res://scripts/sprint_impact.gd" id="11_impact"]
 
 [sub_resource type="CapsuleShape3D" id="ShapeHurtbox"]
 radius = 0.8
@@ -62,3 +66,28 @@ script = ExtResource("5_hurtbox")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Hurtbox"]
 shape = SubResource("ShapeHurtbox")
+
+[node name="Energie" type="Node" parent="."]
+script = ExtResource("8_energie")
+recharge_time = 20.0
+
+[node name="Pouvoirs" type="Node" parent="."]
+
+[node name="Bouclier" type="Node" parent="Pouvoirs"]
+script = ExtResource("9_bouclier")
+display_name = "Bouclier"
+action = "shield"
+key_label = "E"
+energy_cost = 0.4
+duration = 2.5
+
+[node name="TraceBrulante" type="Node" parent="Pouvoirs"]
+script = ExtResource("10_trace")
+display_name = "Trace"
+action = "burn_trail"
+key_label = "F"
+energy_cost = 0.35
+duration = 3.0
+
+[node name="SprintOffensif" type="Node" parent="Pouvoirs"]
+script = ExtResource("11_impact")

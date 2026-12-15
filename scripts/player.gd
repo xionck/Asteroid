@@ -8,6 +8,9 @@ extends PlanetWalker
 ##   sprint                    → élan de sprint court (un appui = sprint_duration s)
 ##   shoot_main                → tir principal : une balle jaune (maintenir = rafale)
 ##   shoot_secondary           → tir secondaire : 3 balles en éventail
+##   shield (E)                → bouclier (Pouvoirs/Bouclier)
+##   burn_trail (F)            → trace brûlante (Pouvoirs/TraceBrulante)
+## Le sprint et les pouvoirs puisent dans la même jauge d'énergie (nœud Energie).
 ## La souris gauche / droite fait tourner le personnage ; haut / bas fait
 ## regarder plus haut ou plus bas, ce qui règle aussi l'angle de tir (regard 0 =
 ## balles à hauteur constante, qui suivent la courbure de la lune). Le viseur
@@ -25,8 +28,6 @@ const BULLET_SCRIPT := preload("res://scripts/bullet.gd")
 ## Part de la barre d'énergie consommée par un sprint (0.5 = la moitié).
 ## Sans assez d'énergie, l'appui ne fait rien.
 @export_range(0.0, 1.0) var sprint_energy_cost := 0.5
-## Temps (s) pour remplir la barre d'énergie depuis zéro.
-@export var sprint_recharge_time := 20.0
 ## Gravité en plus quand on va plus vite que la marche (m/s², à pleine vitesse de
 ## sprint ; proportionnelle à l'excès de vitesse). Elle garde le robot près du
 ## sol : plus grand = décolle moins haut sur les rebords.
@@ -106,7 +107,14 @@ var _cam_return_t := -1.0        # temps depuis la fin du sprint (s), -1 = pas d
 var _bullet_lifetime := 2.0       # durée de vie d'une balle (lue dans bullet.tscn) : portée
 var _sprint_left := 0.0           # temps de sprint restant (s)
 var _sprint_braking := false      # freinage net de fin de sprint en cours
-var energy := 1.0                 # barre d'énergie du sprint (0 à 1)
+var _energy: Energy = null        # jauge d'énergie commune (nœud Energie)
+## Énergie actuelle (0 à 1), lue dans la jauge commune `Energie` (sprint et pouvoirs).
+var energy: float:
+	get:
+		return _energy.value if _energy else 1.0
+	set(v):
+		if _energy:
+			_energy.value = v
 
 
 func _ready() -> void:
@@ -114,6 +122,10 @@ func _ready() -> void:
 	# On "capture" la souris : invisible et bloquée dans la fenêtre, pour tourner librement.
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_cam_stiffness = camera_stiffness
+	_energy = get_node_or_null("Energie") as Energy
+	var bar := get_node_or_null("HUD/Energie")
+	if _energy and bar:
+		_energy.refused.connect(func(_c): bar.refuse())  # refusé : la barre clignote
 	var health := get_node_or_null("Health") as Health
 	if health:
 		health.died.connect(_on_died)
@@ -175,27 +187,20 @@ func _get_speed_multiplier() -> float:
 ## sprint dans la direction demandée (pas d'accélération progressive). À la
 ## fin, un freinage net ramène à la vitesse de marche en `sprint_end_brake_time`,
 ## même en l'air (sinon le robot, décollé par le relief, glisse plus de 3 s).
-## Chaque sprint coûte `sprint_energy_cost` de la barre d'énergie, qui se
-## recharge en continu ; sans assez d'énergie ou sans direction, l'appui ne fait rien.
+## Chaque sprint coûte `sprint_energy_cost` de la jauge d'énergie commune (nœud
+## `Energie`, partagée avec les pouvoirs) ; sans assez d'énergie ou sans direction,
+## l'appui ne fait rien (la barre clignote s'il manque de l'énergie).
 func _update_sprint(delta: float) -> void:
-	var bar := get_node_or_null("HUD/Energie")
-	energy = minf(energy + delta / maxf(sprint_recharge_time, 0.01), 1.0)
 	if Input.is_action_just_pressed("sprint") and _get_move_input() != Vector2.ZERO:
-		if energy >= sprint_energy_cost - 0.0001:
-			energy -= sprint_energy_cost
+		if _energy == null or _energy.try_spend(sprint_energy_cost):
 			_sprint_left = sprint_duration
 			_sprint_braking = false
 			_sprint_burst()
-		else:
-			if bar:
-				bar.refuse()  # pas assez d'énergie : la barre clignote
 	elif _sprint_left > 0.0:
 		_sprint_left = maxf(_sprint_left - delta, 0.0)
 		_sprint_braking = _sprint_left == 0.0
 	if _sprint_braking:
 		_brake_after_sprint(delta)
-	if bar:
-		bar.show_energy(energy, sprint_energy_cost)
 
 
 ## Freinage net de fin de sprint : la vitesse au sol redescend vers la vitesse
@@ -236,6 +241,23 @@ func _sprint_burst() -> void:
 	if absf(want_side) > absf(side) or signf(want_side) != signf(side):
 		side = want_side if input.x != 0.0 else side
 	velocity = forward * fwd + right * side + up * velocity.dot(up)
+
+
+## Équipe un seul pouvoir pour la partie (panneau d'équipement) : `id` = nom du
+## nœud dans Pouvoirs (Bouclier, TraceBrulante, SprintOffensif). Les autres sont
+## désactivés. Le sprint de base reste toujours disponible.
+func equip(id: String) -> void:
+	var powers := get_node_or_null("Pouvoirs")
+	if powers == null:
+		return
+	for c in powers.get_children():
+		if "enabled" in c:
+			c.enabled = c.name == id
+
+
+## Vrai pendant le sprint et le freinage qui suit (le robot va plus vite que la marche).
+func is_sprinting() -> bool:
+	return _sprint_left > 0.0 or _sprint_braking
 
 
 func _get_jump_speed() -> float:

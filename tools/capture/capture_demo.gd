@@ -28,6 +28,10 @@ var _landed_time := -1.0
 
 func _ready() -> void:
 	var main := $Main
+	# Pas de panneau d'équipement dans la démo : on lance la partie tout de suite.
+	var panel := main.get_node_or_null("HUDEquipement/Equipement")
+	if panel:
+		panel.choose("SprintOffensif")
 	_player = main.get_node("Player")
 	_planet = main.get_node("Planet")
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CRATERS_FILE))

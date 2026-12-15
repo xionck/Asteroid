@@ -18,6 +18,10 @@ extends RefCounted
 ## Clé "ennemis": [[scène, distance devant (m), décalage à droite (m)], …] = ennemis
 ## posés face au robot au départ.
 ##   "detruire"          : "base" (tous les objectifs) ou "robot" : fin de partie
+##   "energie"           : remplit la jauge d'énergie à cette valeur (0 à 1)
+##   "equipement"        : sélectionne une carte du panneau d'équipement (Bouclier,
+##                         TraceBrulante, SprintOffensif), ou "lancer" la partie
+## Clé "equipement": true = le panneau d'équipement reste (partie en pause au départ).
 ##
 ## Pour tester une nouvelle feature : ajouter un scénario ici, puis
 ##   bash tools/protocole.sh capture <nom>
@@ -114,6 +118,41 @@ const SCENARIOS := {
 		"duree": 6.0,
 		"etapes": [],
 		"photos": [0.5, 1.5, 2.2, 2.8, 3.6, 5.5],
+	},
+	"equipement": {
+		"description": "Panneau d'équipement avant la partie : choix de la trace brûlante (touche 2), lancement, puis F au volant.",
+		"equipement": true,
+		"duree": 3.0,
+		"etapes": [
+			[0.6, "equipement", "TraceBrulante"],
+			[1.0, "equipement", "lancer"],
+			[1.1, "appui", "forward"],
+			[1.2, "appui", "burn_trail"],
+			[1.25, "relache", "burn_trail"],
+			[1.3, "appui", "shield"],
+			[1.35, "relache", "shield"],
+		],
+		"photos": [0.4, 0.8, 2.5],
+	},
+	"pouvoirs": {
+		"description": "Trace brûlante (F) en roulant, sprint offensif à travers un Mêlée, puis (jauge remplie à 2,55 s) bouclier (E) contre les tirs d'un Tireur.",
+		"ennemis": [
+			["res://scenes/enemy_melee.tscn", 24.0, 0.5],
+			["res://scenes/enemy_tireur.tscn", 22.0, -9.0],
+		],
+		"duree": 5.5,
+		"etapes": [
+			[0.2, "appui", "forward"],
+			[0.3, "appui", "burn_trail"],
+			[0.35, "relache", "burn_trail"],
+			[0.6, "appui", "sprint"],
+			[0.65, "relache", "sprint"],
+			[2.55, "energie", 1.0],
+			[2.6, "appui", "shield"],
+			[2.65, "relache", "shield"],
+			[3.0, "relache", "forward"],
+		],
+		"photos": [0.5, 0.72, 1.2, 2.2, 3.0, 4.5],
 	},
 	"virage": {
 		"description": "Sprint en tournant : la caméra suit-elle dans le virage ?",

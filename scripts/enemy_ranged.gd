@@ -149,6 +149,7 @@ func fire_projectile(point: Vector3, angle_deg := 0.0) -> Node3D:
 		var rise := point.distance_to(center) - start.distance_to(center)
 		climb = projectile_speed * rise / dist
 	var b := ENEMY_BULLET.instantiate()
+	b.add_to_group("enemy_projectiles")  # le bouclier du joueur les détruit
 	b.planet = planet
 	b.shooter = self
 	b.direction = dir

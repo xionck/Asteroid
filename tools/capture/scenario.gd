@@ -42,7 +42,13 @@ func _ready() -> void:
 	_main = MAIN.instantiate()
 	# Sans vagues (et avec les cibles errantes), sauf pour les scénarios « vagues » ;
 	# sans objectifs à protéger, sauf pour les scénarios « objectifs ».
-	BANC.prepare(_main, not _sc.get("vagues", false), _sc.get("objectifs", false))
+	BANC.prepare(_main, not _sc.get("vagues", false), _sc.get("objectifs", false), _sc.get("equipement", false))
+	# Le scénario tourne aussi pendant la pause du panneau d'équipement ; la partie, non.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_main.process_mode = Node.PROCESS_MODE_PAUSABLE
+	var panel := _main.get_node_or_null("HUDEquipement/Equipement")
+	if panel:
+		panel.capture_mouse = false
 	if _sc.get("vagues", false):
 		_main.get_node("WaveManager").autostart = true
 	add_child(_main)
@@ -50,6 +56,9 @@ func _ready() -> void:
 	# capture pas la souris, pour ne jamais la prendre à l'utilisateur.
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_player = _main.get_node("Player")
+	# La souris réelle (qui passe sur la fenêtre sans focus) ne doit pas tourner le
+	# robot ni la caméra : le scénario les pilote lui-même (rotation, regard).
+	_player.set_process_unhandled_input(false)
 	for e in _sc.get("ennemis", []):
 		_spawn_enemy(e[0], e[1], e[2])
 	var layer := CanvasLayer.new()
@@ -102,6 +111,14 @@ func _apply(step: Array) -> void:
 			else:
 				for o in get_tree().get_nodes_in_group("objectives"):
 					o.health.take_damage(100000.0)
+		"energie":
+			_player.energy = step[2]
+		"equipement":
+			var panel := _main.get_node("HUDEquipement/Equipement")
+			if step[2] == "lancer":
+				panel.choose(panel.selected_id())
+			else:
+				panel.select(step[2])
 		"regard":
 			_player.set("_look_pitch", deg_to_rad(step[2]))
 		_:
@@ -118,6 +135,9 @@ func _status() -> String:
 	var sol := "au sol" if _player.is_on_floor() else "en l'air"
 	var sprint := ("  SPRINT" if _player._sprint_left > 0.0 else "") + "  énergie %d %%" % roundi(_player.energy * 100.0)
 	var cible := "  viseur SUR CIBLE" if _player._aim_on_target else ""
+	for a in _player.get_node("Pouvoirs").get_children():
+		if a is Ability and a.is_active():
+			sprint += "  " + a.display_name.to_upper()
 	var hp: float = _player.get_node("Health").hp
 	var enemies := get_tree().get_nodes_in_group("enemies").size()
 	var base := ""

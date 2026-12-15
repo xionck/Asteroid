@@ -5,6 +5,8 @@ extends RefCounted
 ##   - la fin de partie ne met pas le jeu en pause ;
 ##   - avec `cibles`, on ajoute 3 cibles errantes (enemy.tscn), aux places des
 ##     anciens ennemis de test : Enemy, Enemy2 et Enemy3 ;
+##   - sans `equipement`, on retire le panneau d'équipement (pas de pause au
+##     départ) : tous les pouvoirs restent actifs ;
 ##   - sans `objectifs`, on retire les objectifs à protéger : les ennemis
 ##     visent alors le joueur (comme avant l'étape 3), et la base ne peut pas
 ##     être détruite.
@@ -17,7 +19,13 @@ const CIBLES := {
 }
 
 
-static func prepare(main: Node, cibles := true, objectifs := false) -> void:
+static func prepare(main: Node, cibles := true, objectifs := false, equipement := false) -> void:
+	if not equipement:
+		# Pas de panneau d'équipement : pas de pause au départ, tous les pouvoirs actifs.
+		var hud := main.get_node_or_null("HUDEquipement")
+		if hud:
+			main.remove_child(hud)
+			hud.free()
 	var waves := main.get_node_or_null("WaveManager")
 	if waves:
 		waves.autostart = false

@@ -117,7 +117,8 @@ Victoire : survivre à la dernière vague / tuer le boss.
 | Balles qui suivent la courbure | `scripts/bullet.gd` | `speed` 30, `lifetime` 2 |
 
 Commandes : ZQSD / WASD (touches physiques), Espace saut, Shift sprint, clic gauche/droit
-tir, souris pour tourner et viser.
+tir, souris pour tourner et viser, E bouclier, F trace brûlante (selon le pouvoir
+équipé, §4). Panneau d'équipement : 1 / 2 / 3 ou clic, Entrée pour lancer.
 
 ### Cible : « juteux » — **Proposé**
 
@@ -141,8 +142,9 @@ Chaque item est petit et isolé ; à ajouter progressivement :
 | Pouvoir | Effet | Pistes de réglage |
 |---|---|---|
 | **Sprint** (**Décidé** : élan court + barre d'énergie) | Vitesse de marche × 5 (46 m/s, essai) atteinte immédiatement, pendant 0,3 s par appui ; seul l'appui compte (relâcher ou garder la touche ne change rien), il faut réappuyer pour relancer. **Freinage net** à la fin : retour à la marche en 0,25 s, même en l'air (sans lui, le robot décollé par le relief glissait plus de 3 s et 95 m par appui). **Barre d'énergie** : un sprint coûte 50 %, la barre se remplit de 0 à 100 % en 20 s (donc un sprint toutes les 10 s, ou deux d'affilée barre pleine) ; sans assez d'énergie ou sans direction, l'appui ne fait rien | Multiplicateur × 3 à 4 (à 46 m/s le robot dépasse ses balles à 30 m/s) ? Recharge plus rapide à l'arrêt ? Retour visuel (FOV, poussière, son) |
-| **Bouclier** | Bloque les dégâts (frontal ou bulle) pendant quelques secondes | Durée 2–3 s, recharge 8–10 s ; repousse les ennemis au contact ? |
-| **Trace brûlante** | Le robot laisse au sol une traînée de feu qui inflige des dégâts sur la durée | Active pendant le sprint ? Durée de vie de la traînée 2–3 s |
+| **Bouclier** (**Décidé** : bulle qui repousse ; **Fait**) | Touche E. Une bulle (rayon 2,4 m) pendant 2,5 s : le robot ne prend aucun dégât (charges, projectiles, zones AOE), les projectiles ennemis qui y entrent sont détruits, les ennemis qui la touchent sont repoussés à 14 m/s. Clignote pendant sa dernière demi-seconde | Coût 40 % ; rayon, durée, force de la poussée (`ability_shield.gd`) |
+| **Trace brûlante** (**Décidé** : touche à part ; **Fait**) | Touche F. Pendant 3 s, le robot laisse une flamme au sol tous les mètres ; chaque flamme brûle 2,5 s. Un ennemi dessus perd 4 PV/s (par paliers de 0,25 s, sans cumul) et se tourne vers le robot (agro). La traînée reste où elle a été posée | Coût 35 % ; espacement, durée de vie, dégâts (`ability_trail.gd`, `burn_trail.gd`) |
+| **Sprint offensif** (**Décidé** : c'est le « sprint amélioré » de la feuille de route ; **Fait**) | Pendant le sprint (et son freinage), le robot traverse les ennemis au lieu de s'y cogner ; chacun prend 3 dégâts une fois par sprint (un Mêlée en meurt) et est éjecté sur le côté à 14 m/s. Pas de touche ni de coût en plus : c'est le sprint | Dégâts, largeur du passage (2 m à plat), éjection (`sprint_impact.gd`) |
 
 **Décidé** (15/12/2026) — **énergie commune** : tous les pouvoirs puisent dans la même
 jauge que le sprint (la barre d'énergie actuelle, `energy` dans `player.gd`). Chaque
@@ -151,9 +153,34 @@ le sprint). Choisir un pouvoir, c'est donc renoncer à un sprint : les coûts et
 vitesse de recharge règlent l'équilibre. Les durées et recharges des « Pistes de
 réglage » ci-dessus deviennent des coûts en énergie.
 
-Implémentation proposée : un nœud `Ability` par pouvoir (script commun : `cooldown`,
-`duration`, `energy_cost`, signaux `activated` / `ended`), enfants d'un nœud `Abilities`
-du joueur. Les pièces du robot peuvent ajouter, remplacer ou modifier un pouvoir (§7).
+**Fait** (étape 5) — implémentation : jauge `scripts/energy.gd` (`Energy`, nœud `Energie` du
+joueur : `value`, `recharge_time` 20 s, `try_spend(cost)`, signal `refused`) ; base
+`scripts/ability.gd` (`Ability` : `action`, `energy_cost`, `duration`, `enabled`, signaux
+`activated` / `ended`) ; un nœud par pouvoir sous `Player/Pouvoirs` (`Bouclier`,
+`TraceBrulante`, `SprintOffensif`). La barre d'énergie (`energy_bar.gd`) marque le coût
+de chaque pouvoir équipé et rappelle les touches dessous (surlignée pendant l'effet).
+Vérifié par `tools/tests/test_pouvoirs.tscn` et la capture « pouvoirs ».
+Plus tard : les pièces du robot pourront ajouter, remplacer ou modifier un pouvoir (§7).
+
+### Équipement avant la partie — **Décidé** (15/12/2026), **Fait**
+
+Avant chaque partie, un panneau (`scripts/loadout_panel.gd`, nœud `HUDEquipement/Equipement`
+de `main.tscn`) met le jeu en pause et propose trois cartes : **Bouclier**, **Trace
+brûlante**, **Sprint offensif**. Le joueur en choisit **un seul** pour toute la partie
+(clic ou 1 / 2 / 3, puis « Lancer la partie » ou Entrée) ; les deux autres sont désactivés.
+Le sprint de base reste toujours disponible. Après « Rejouer », le panneau revient avec
+le dernier choix déjà sélectionné.
+
+```mermaid
+stateDiagram-v2
+    state "ÉQUIPEMENT<br/>jeu en pause, choix d'un pouvoir" as Equipement
+    state "PARTIE<br/>vagues, sprint + le pouvoir choisi" as Partie
+    state "FIN<br/>victoire ou défaite" as Fin
+    [*] --> Equipement
+    Equipement --> Partie : Lancer la partie (Entrée)
+    Partie --> Fin : dernière vague, base détruite ou robot mort
+    Fin --> Equipement : Rejouer (dernier choix présélectionné)
+```
 
 ---
 
@@ -546,7 +573,7 @@ docs/     ce document
 | `GameState` (nœud de `main.tscn`, **existe**) | Victoire ou défaite, objectifs restants ; plus tard le score. |
 | `Objective` (**existe**) | Objectif à protéger accroché à un bâtiment du décor : PV, Hurtbox, signal `destroyed`. |
 | `Events` (autoload, bus de signaux) | `enemy_killed`, `objective_damaged`… pour découpler le HUD et les effets. |
-| `Ability` | Base des pouvoirs (§4). |
+| `Energy` + `Ability` (**existent**) | Jauge d'énergie commune et base des pouvoirs (§4). |
 | `ProjectilePool` | Réutilise les balles au lieu de faire `instantiate()` / `queue_free()` en continu. |
 
 ### Groupes
@@ -603,6 +630,8 @@ docs/     ce document
 2. Boss : toutes les N vagues ou un boss final ? Combien ?
 3. Cel shading : oui / non (faire un test visuel d'abord).
 4. Personnalisation : entre les vagues, avant la partie seulement, ou par ramassage d'objets ?
+   **Décidé** pour les pouvoirs (15/12/2026) : un pouvoir choisi avant la partie (§4,
+   « Équipement avant la partie »). Reste ouvert pour les pièces du robot (§7).
 5. ~~Les pouvoirs consomment-ils une jauge d'énergie commune ou ont-ils chacun leur recharge ?~~
    **Décidé** (15/12/2026) : une **jauge d'énergie commune**, celle du sprint (voir §4).
 6. Multijoueur : coop seulement ? Nombre de joueurs ?
@@ -616,7 +645,7 @@ docs/     ce document
 2. ~~**Ennemi Mêlée** + `WaveManager` simple → première boucle jouable.~~ **Fait.**
 3. ~~**Objectifs** à protéger + conditions de victoire et de défaite.~~ **Fait.**
 4. ~~Ennemis **Tireur**, **Spray**, **AOE**.~~ **Fait.**
-5. **Pouvoirs** (bouclier, trace brûlante, sprint amélioré).
+5. ~~**Pouvoirs** (bouclier, trace brûlante, sprint amélioré).~~ **Fait**, avec le panneau d'équipement.
 6. **Structures ennemies** de buff.
 7. **Game feel** (§3) en continu, à chaque étape.
 8. Personnalisation avec effets de gameplay (`PartData`).
@@ -629,11 +658,13 @@ Suivi au quotidien : Google Sheet « GA_tasks »
 
 ### Reprise — point au 15/12/2026
 
-Étapes 2, 3 et 4 faites (Mêlée, objectifs, Tireur / Spray / AOE, écartement),
-branche `feature/controller`. Protocole complet : tout est bon.
+Étapes 2 à 5 faites (Mêlée, objectifs, Tireur / Spray / AOE, écartement, pouvoirs et
+panneau d'équipement), branche `feature/controller`. Protocole complet : tout est bon.
+Pour jouer : `bash tools/jouer.sh` (écran Philips).
 
 Prochaines étapes :
 
-1. Étape 5 : **pouvoirs** (§4), avec la **jauge d'énergie commune** (T53, décidé
-   le 15/12) : sortir l'énergie de `player.gd` vers une brique partagée par les `Ability`.
+1. Jouer chaque pouvoir et régler les valeurs **Proposé** du §4 (coûts 40 / 35 / 50 %,
+   durées, dégâts de la trace et du sprint offensif, poussée de la bulle).
 2. Équilibrage des ennemis à distance en jouant (valeurs **Proposé** du §5).
+3. Étape 6 : **structures ennemies** de buff (§5).

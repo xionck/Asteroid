@@ -13,6 +13,7 @@
 [ext_resource type="Script" path="res://scripts/game_state.gd" id="12_game"]
 [ext_resource type="Script" path="res://scripts/objectives_hud.gd" id="13_objhud"]
 [ext_resource type="Script" path="res://scripts/end_screen.gd" id="14_fin"]
+[ext_resource type="Script" path="res://scripts/loadout_panel.gd" id="15_equipement"]
 
 [sub_resource type="Environment" id="Env"]
 background_mode = 1
@@ -132,3 +133,9 @@ layer = 10
 
 [node name="Fin" type="Control" parent="HUDFin"]
 script = ExtResource("14_fin")
+
+[node name="HUDEquipement" type="CanvasLayer" parent="."]
+layer = 11
+
+[node name="Equipement" type="Control" parent="HUDEquipement"]
+script = ExtResource("15_equipement")

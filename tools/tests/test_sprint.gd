@@ -83,7 +83,7 @@ func _ready() -> void:
 	_check(absf(tap_frames / hz - p.sprint_duration) < 2.0 / hz,
 		"appui bref : le sprint dure %.2f s (attendu %.2f s)" % [tap_frames / hz, p.sprint_duration])
 	# Barre d'énergie : un sprint coûte sprint_energy_cost, refusé sans assez
-	# d'énergie, recharge complète en sprint_recharge_time.
+	# d'énergie, recharge complète en recharge_time (jauge commune Energie).
 	p.energy = 1.0
 	await _tap()
 	_check(absf(p.energy - (1.0 - p.sprint_energy_cost)) < 0.01, "un sprint coûte %d %% (reste %.2f)" % [roundi(p.sprint_energy_cost * 100.0), p.energy])
@@ -95,8 +95,9 @@ func _ready() -> void:
 	_check(p._get_speed_multiplier() == 1.0, "barre vide : l'appui est refusé")
 	var e0: float = p.energy
 	await _frames(int(hz))
-	var rate: float = (p.energy - e0) * p.sprint_recharge_time
-	_check(absf(rate - 1.0) < 0.05, "recharge : barre pleine en %.1f s (attendu %.1f s)" % [p.sprint_recharge_time / maxf(rate, 0.001), p.sprint_recharge_time])
+	var recharge: float = p.get_node("Energie").recharge_time
+	var rate: float = (p.energy - e0) * recharge
+	_check(absf(rate - 1.0) < 0.05, "recharge : barre pleine en %.1f s (attendu %.1f s)" % [recharge / maxf(rate, 0.001), recharge])
 
 	# --- Caméra : un sprint, puis retour derrière le robot sans à-coup ---
 	p.energy = 1.0

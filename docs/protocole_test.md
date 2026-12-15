@@ -12,6 +12,9 @@ bash tools/protocole.sh capture sprint   # une ou plusieurs captures (ouvre une 
 bash tools/protocole.sh mesures          # mesures chiffrées (caméra, envol au sprint)
 ```
 
+Pour jouer soi-même (test à la main) : `bash tools/jouer.sh` lance le jeu sur l'écran
+Philips (écran 1, à droite) ; `ECRAN=0 bash tools/jouer.sh` sur l'écran principal.
+
 Code de sortie 0 = tout est bon. Résultats dans `rapports/` (non versionné) :
 
 | Fichier | Contenu |
@@ -48,6 +51,11 @@ Code de sortie 0 = tout est bon. Résultats dans `rapports/` (non versionné) :
    jamais le jeu en pause pendant les tests.
    La clé `"ennemis"` pose des ennemis choisis face au robot au départ
    (`[scène, distance devant, décalage à droite]`, voir « distance »).
+   Le panneau d'équipement est retiré aussi (pas de pause au départ, les trois
+   pouvoirs actifs) ; un scénario avec `"equipement": true` le garde, et la commande
+   `"equipement"` choisit une carte puis `"lancer"` (voir « equipement »), comme
+   `BANC.prepare(main, cibles, objectifs, true)` dans un test. La commande
+   `"energie"` remplit la jauge (voir « pouvoirs »).
 3. `bash tools/protocole.sh` puis lire `rapports/rapport.md` et les planches.
 4. Après chaque commit : envoyer le rapport et les planches utiles sur le
    téléphone, et mettre à jour le sheet GA_tasks.
