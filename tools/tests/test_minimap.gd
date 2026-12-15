@@ -32,6 +32,8 @@ func _ready() -> void:
 	await _placement()
 	await _rotation()
 	await _face_cachee()
+	await _paquets()
+	await _danger()
 	await _objectifs()
 	print("TEST MINIMAP : ", "OK" if _fails == 0 else "%d échec(s)" % _fails)
 	get_tree().quit(1 if _fails else 0)
@@ -114,6 +116,74 @@ func _face_cachee() -> void:
 	await _frames(2)
 
 
+# --- Ennemis proches entre eux : un seul point, plus gros, stable -------------
+
+func _paquets() -> void:
+	var pack := [_spawn(MELEE, -40.0, -14.0), _spawn(MELEE, -42.0, -18.0),
+		_spawn(MELEE, -38.0, -17.0), _spawn(TIREUR, -41.0, -12.0)]
+	var pair := [_spawn(MELEE, 1.0, -25.0), _spawn(MELEE, 1.0, -45.0)]
+	await _frames(3)
+	var g := _pt(pack[0])
+	_check(not g.is_empty() and g.count == 4 and pack.all(func(e): return _pt(e) == g),
+		"4 ennemis à quelques mètres les uns des autres : un seul point « 4 » (%s)" % [g.get("count", 0)])
+	_check(not g.is_empty() and g.color == pack[0].data.color, "de la couleur du type le plus nombreux (3 Mêlée, 1 Tireur)")
+	_check(_pt(pair[0]) != _pt(pair[1]), "2 ennemis à 20 m l'un de l'autre : 2 points")
+	# Le paquet s'agite (±2 m à chaque frame pendant 1 s) : le point ne change pas.
+	var homes := [Vector2(-40, -14), Vector2(-42, -18), Vector2(-38, -17), Vector2(-41, -12)]
+	var prev: int = _map.points().size()
+	var changes := 0
+	for f in int(_hz):
+		for i in pack.size():
+			_move(pack[i], homes[i].x + randf_range(-2.0, 2.0), homes[i].y + randf_range(-2.0, 2.0))
+		await _frames(1)
+		var n: int = _map.points().size()
+		if n != prev or _pt(pack[0]).get("count", 0) != 4:
+			changes += 1
+		prev = n
+	_check(changes == 0, "un paquet qui s'agite garde le même point « 4 » (%d changements en 1 s)" % changes)
+	for e in pack + pair:
+		e.queue_free()
+	await _frames(2)
+	# Hystérésis : se collent à 6 m, restent collés jusqu'à 12 m.
+	var a := _spawn(MELEE, -30.0, 0.0)
+	var b := _spawn(MELEE, -30.0, 5.0)
+	var seq := []
+	for side in [5.0, 9.0, 14.0, 9.0, 5.0]:
+		_move(b, -30.0, side)
+		await _frames(3)
+		seq.append(1 if _pt(a) == _pt(b) else 2)
+	_check(seq == [1, 1, 2, 2, 1],
+		"2 ennemis écartés de 5, 9, 14, 9 puis 5 m : collés, collés, séparés, séparés, collés (%s points)" % [seq])
+	a.queue_free()
+	b.queue_free()
+	await _frames(2)
+
+
+# --- Ennemi près du robot : cercle rouge autour de sa flèche ------------------
+
+func _danger() -> void:
+	var d0: bool = _map.danger()
+	var e := _spawn(MELEE, 30.0, 0.0)
+	var seq := []
+	for dist in [8.0, 13.5, 16.0, 13.5, 8.0]:
+		_move(e, dist, 0.0)
+		await _frames(3)
+		seq.append(_map.danger())
+	_check(not d0, "aucun ennemi à moins de 12 m : pas de cercle rouge")
+	_check(seq == [true, true, false, false, true],
+		"ennemi à 8, 13,5, 16, 13,5 puis 8 m : cercle, cercle, rien, rien, cercle (%s)" % [seq])
+	_check(_map.danger_ring_radius() > _map.player_size,
+		"le cercle entoure la flèche du robot (%.1f px, flèche %.0f px)" % [_map.danger_ring_radius(), _map.player_size])
+	e.queue_free()
+	await _frames(2)
+
+
+## Téléporte un ennemi immobile à `dist` m devant le robot, `side` m à droite.
+func _move(e: Node3D, dist: float, side: float) -> void:
+	var t := _ground_transform(dist, side)
+	e.global_position = t.origin + t.basis.y * 0.8
+
+
 # --- Objectifs de la base : blancs, rouges attaqués, gris détruits -------------
 
 func _objectifs() -> void:
@@ -139,7 +209,7 @@ func _count(kind: String) -> int:
 
 func _pt(n: Node) -> Dictionary:
 	for p in _map.points():
-		if p.node == n:
+		if p.node == n or n in p.get("nodes", []):
 			return p
 	return {}
 
