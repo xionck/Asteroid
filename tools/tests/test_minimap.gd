@@ -125,8 +125,11 @@ func _paquets() -> void:
 	await _frames(3)
 	var g := _pt(pack[0])
 	_check(not g.is_empty() and g.count == 4 and pack.all(func(e): return _pt(e) == g),
-		"4 ennemis à quelques mètres les uns des autres : un seul point « 4 » (%s)" % [g.get("count", 0)])
+		"4 ennemis à quelques mètres les uns des autres : un seul point (%s ennemis)" % [g.get("count", 0)])
 	_check(not g.is_empty() and g.color == pack[0].data.color, "de la couleur du type le plus nombreux (3 Mêlée, 1 Tireur)")
+	var one := _pt(pair[0])
+	_check(not g.is_empty() and not one.is_empty() and is_equal_approx(_map.dot_size(g), 2.0 * _map.dot_size(one)),
+		"sans chiffre : le point de 4 ennemis est 2 fois plus large que celui d'un seul (%.1f px contre %.1f)" % [_map.dot_size(g) if not g.is_empty() else 0.0, _map.dot_size(one) if not one.is_empty() else 0.0])
 	_check(_pt(pair[0]) != _pt(pair[1]), "2 ennemis à 20 m l'un de l'autre : 2 points")
 	# Le paquet s'agite (±2 m à chaque frame pendant 1 s) : le point ne change pas.
 	var homes := [Vector2(-40, -14), Vector2(-42, -18), Vector2(-38, -17), Vector2(-41, -12)]
@@ -140,7 +143,7 @@ func _paquets() -> void:
 		if n != prev or _pt(pack[0]).get("count", 0) != 4:
 			changes += 1
 		prev = n
-	_check(changes == 0, "un paquet qui s'agite garde le même point « 4 » (%d changements en 1 s)" % changes)
+	_check(changes == 0, "un paquet qui s'agite garde le même point (%d changements en 1 s)" % changes)
 	for e in pack + pair:
 		e.queue_free()
 	await _frames(2)

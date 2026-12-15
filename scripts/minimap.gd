@@ -344,19 +344,11 @@ func _draw_point(p: Dictionary) -> void:
 	var outline := Color(0, 0, 0, 0.85 * p.alpha)
 	match p.kind:
 		"ennemi":
-			# Un paquet : point plus gros (surface ∝ nombre d'ennemis), avec leur nombre.
-			var n: int = p.get("count", 1)
-			var r := dot_radius * minf(sqrt(n), group_max_scale)
+			# Un paquet : point plus gros (surface ∝ nombre d'ennemis), sans chiffre :
+			# au joueur de deviner combien ils sont d'après la taille.
+			var r := dot_size(p)
 			draw_circle(pos, r + 1.2, outline)
 			draw_circle(pos, r, col)
-			if n >= 3:
-				var font := get_theme_default_font()
-				var label := str(n)
-				var fs := 10
-				var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-				var lp := pos + Vector2(-w * 0.5, fs * 0.35)
-				draw_string_outline(font, lp, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 3, outline)
-				draw_string(font, lp, label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, p.alpha))
 		"structure":
 			var s := structure_size
 			var pts := PackedVector2Array([pos + Vector2(0, -s), pos + Vector2(s * 0.75, 0),
@@ -373,6 +365,12 @@ func _draw_point(p: Dictionary) -> void:
 					pos + Vector2(0, s * 0.3), pos + Vector2(-s * 0.7, s * 0.7)])
 			draw_colored_polygon(pts, col)
 			draw_polyline(pts + PackedVector2Array([pts[0]]), outline, 2.0, true)
+
+
+## Rayon (px) du point d'un ennemi ou d'un paquet : surface ∝ nombre d'ennemis,
+## jusqu'à `group_max_scale` × le point d'un seul.
+func dot_size(p: Dictionary) -> float:
+	return dot_radius * minf(sqrt(float(p.get("count", 1))), group_max_scale)
 
 
 ## Méridiens et parallèles de la lune, seulement sur la face visible.

@@ -137,7 +137,7 @@ const SCENARIOS := {
 		"photos": [0.4, 0.8, 2.5],
 	},
 	"minicarte": {
-		"description": "Mini-carte en bas à droite : la lune en petit globe qui tourne avec le robot (avant en haut, cône = champ de la caméra), ennemis en points de la couleur de leur type, Accélérateur en losange, objectifs en carrés ; un paquet de 4 ennemis derrière à droite = un seul point plus gros « 4 » ; cercle rouge autour du robot quand un ennemi est à moins de 12 m ; le robot tourne sur lui-même à partir de 1,2 s.",
+		"description": "Mini-carte en bas à droite : la lune en petit globe qui tourne avec le robot (avant en haut, cône = champ de la caméra), ennemis en points de la couleur de leur type, Accélérateur en losange, objectifs en carrés ; un paquet de 4 ennemis derrière à droite = un seul point plus gros (sans chiffre) ; cercle rouge autour du robot quand un ennemi est à moins de 12 m ; le robot tourne sur lui-même à partir de 1,2 s.",
 		"structures": [
 			["res://scenes/structure_acceleration.tscn", -25.0, -12.0],
 		],
